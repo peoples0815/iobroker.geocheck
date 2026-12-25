@@ -1,0 +1,98 @@
+{
+  "common": {
+    "name": "geocheck",
+    "version": "0.1.3",
+    "titleLang": {
+      "de": "GeoCheck",
+      "en": "GeoCheck"
+    },
+    "desc": {
+      "de": "Anwesenheit über Telegram",
+      "en": "Presence via Telegram"
+    },
+    "authors": [
+      "peoples0815"
+    ],
+    "license": "UNLICENSED",
+    "mode": "daemon",
+    "platform": "Javascript/Node.js",
+    "main": "main.js",
+    "icon": "geocheck.svg",
+    "enabled": false,
+    "extIcon": "https://raw.githubusercontent.com/peoples0815/ioBroker.geocheck/main/admin/geocheck.svg",
+    "type": "iot-systems",
+    "connectionType": "cloud",
+    "dataSource": "push",
+    "messagebox": true,
+    "adminUI": {
+      "config": "materialize"
+    },
+    "dependencies": [
+      {
+        "js-controller": ">=5.0.0"
+      }
+    ],
+    "globalDependencies": [
+      {
+        "admin": ">=7.0.0"
+      }
+    ],
+    "news": {
+      "0.1.3": {
+        "de": "Neue Bewohnerverwaltung, direkter QR-Code, Telegram-Diagnose und zuverlässiger Adapterstopp.",
+        "en": "Resident management, direct QR codes, Telegram diagnostics and clean shutdown."
+      },
+      "0.1.2": {
+        "de": "Verständliche Beschriftungen und Erklärungen der drei Entfernungsradien.",
+        "en": "Clear labels and descriptions for all three distance radii."
+      },
+      "0.1.1": {
+        "de": "Heimatposition wird automatisch aus ioBroker-Systemeinstellungen übernommen.",
+        "en": "Home coordinates are imported from ioBroker system settings automatically."
+      }
+    },
+    "materialize": true,
+    "eraseOnUpload": true
+  },
+  "native": {
+    "token": "",
+    "apiId": 0,
+    "apiHash": "",
+    "home": 150,
+    "near": 1000,
+    "far": 10000,
+    "wifi": "",
+    "timeout": 900
+  },
+  "protectedNative": [
+    "token",
+    "apiHash"
+  ],
+  "encryptedNative": [
+    "token",
+    "apiHash"
+  ],
+  "instanceObjects": [
+    {
+      "_id": "info",
+      "type": "channel",
+      "common": {
+        "name": "Information"
+      },
+      "native": {}
+    },
+    {
+      "_id": "info.connection",
+      "type": "state",
+      "common": {
+        "name": "Telegram verbunden",
+        "type": "boolean",
+        "role": "indicator.connected",
+        "read": true,
+        "write": false,
+        "def": false
+      },
+      "native": {}
+    }
+  ]
+}

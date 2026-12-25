@@ -1,0 +1,133 @@
+'use strict';
+const utils=require('@iobroker/adapter-core');
+const fs=require('node:fs/promises'),path=require('node:path'),crypto=require('node:crypto'),P=require('./lib/protocol');
+class GeoCheck extends utils.Adapter{
+ constructor(options={}){
+  super({...options,name:'geocheck'});this.records=new Map();this.offset=0;this.closed=false;this.queue=Promise.resolve();this.bot='';this.connected=false;this.ready=false;this.requests=new Set();this.lastError='Telegram-Empfang noch nicht bestätigt.';this.lastWarning='';this.lastWarnAt=0;
+  this.on('ready',()=>this.start().catch(()=>this.log.error('GeoCheck konnte nicht gestartet werden. Systemschlüssel und gespeicherte Bewohnerdaten prüfen.')));
+  this.on('message',o=>this.admin(o));
+  this.on('unload',cb=>{this.closed=true;clearInterval(this.timer);for(const request of this.requests)request.abort();this.cancelWait?.();try{this.setStateAsync('info.connection',false,true).catch(()=>{});}catch{}cb();});
+ }
+ serial(fn){const next=this.queue.then(fn);this.queue=next.catch(()=>{});return next;}
+ async start(){
+  await this.setStateAsync('info.connection',false,true);
+  const secret=(await this.getForeignObjectAsync('system.config'))?.native?.secret;
+  if(typeof secret!=='string'||secret.length<8)throw Error('secret');
+  this.storeKey=crypto.createHash('sha256').update('GeoCheck:'+this.namespace+':'+secret).digest();
+  const dir=utils.getAbsoluteInstanceDataDir(this);await fs.mkdir(dir,{recursive:true,mode:0o700});this.file=path.join(dir,'residents.enc');
+  try{const b=await fs.readFile(this.file);const d=crypto.createDecipheriv('aes-256-gcm',this.storeKey,b.subarray(0,12));d.setAuthTag(b.subarray(12,28));const data=JSON.parse(Buffer.concat([d.update(b.subarray(28)),d.final()]));
+   this.offset=data.offset||0;this.records=new Map(data.records.map(r=>[r.person,r]));
+  }catch(e){if(e.code!=='ENOENT')throw e;}
+  await this.setObjectNotExistsAsync('residents',{type:'channel',common:{name:'Bewohner'},native:{}});
+  await this.expire();for(const r of this.records.values())await this.publish(r);
+  if(this.closed)return;this.ready=true;
+  this.timer=setInterval(()=>this.serial(()=>this.expire()).catch(()=>this.log.error('Statusprüfung fehlgeschlagen.')),15000);
+  this.poll().catch(()=>this.log.error('Telegram-Abfrage gestoppt.'));
+  this.log.warn('GeoCheck nur für Komfortautomation verwenden, nicht für Alarm oder Zutrittssteuerung.');
+ }
+ async save(){const iv=crypto.randomBytes(12),c=crypto.createCipheriv('aes-256-gcm',this.storeKey,iv);const data=Buffer.concat([c.update(JSON.stringify({offset:this.offset,records:[...this.records.values()]})),c.final()]);const tmp=this.file+'.tmp';await fs.writeFile(tmp,Buffer.concat([iv,c.getAuthTag(),data]),{mode:0o600});await fs.rename(tmp,this.file);}
+ async api(method,body={},timeout=15000){
+  if(this.closed)throw Error('Adapter wird beendet.');
+  if(!/^\d+:[A-Za-z0-9_-]+$/.test(this.config.token||''))throw Object.assign(Error('Bot-Token fehlt oder hat ein ungültiges Format.'),{code:401});
+  const controller=new AbortController();this.requests.add(controller);const timer=setTimeout(()=>controller.abort(),timeout);
+  try{
+   let response;try{response=await fetch('https://api.telegram.org/bot'+this.config.token+'/'+method,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:controller.signal});}
+   catch{throw Error('Telegram-Netzwerkverbindung oder Zeitüberschreitung. Internetzugang/DNS prüfen.');}
+   let j;try{j=await response.json();}catch{throw Error('Telegram liefert keine gültige Antwort (HTTP '+response.status+').');}
+   if(!response.ok||!j.ok){
+    const code=Number(j.error_code||response.status);
+    const msg=code===401||code===404?'Bot-Token ungültig. Token bei BotFather prüfen.':code===409?(String(j.description).toLowerCase().includes('webhook')?'Telegram-Konflikt (409): Webhook aktiv. Ein Bot kann nicht gleichzeitig Webhook und GeoCheck-Polling verwenden.':'Telegram-Konflikt (409): Eine weitere Instanz fragt denselben Bot ab. Nur GeoCheck darf ihn abrufen.'):code===429?'Telegram-Sendelimit erreicht (429).':('Telegram-API-Fehler (HTTP '+code+').');
+    throw Object.assign(Error(msg),{code,retryAfter:Number(j.parameters?.retry_after)||0});
+   }return j.result;
+  }finally{clearTimeout(timer);this.requests.delete(controller);}
+ }
+ wait(ms){return new Promise(resolve=>{const t=setTimeout(()=>{this.cancelWait=null;resolve();},ms);this.cancelWait=()=>{clearTimeout(t);this.cancelWait=null;resolve();};});}
+ async poll(){
+  while(!this.closed){
+   try{
+    if(!this.bot){const me=await this.api('getMe');if(!me?.is_bot||!me.username)throw Error('Token gehört nicht zu einem gültigen Telegram-Bot.');this.bot=me.username;this.log.info('Telegram-Bot erkannt: @'+this.bot);}
+    const list=await this.api('getUpdates',{offset:this.offset,timeout:25,allowed_updates:['message']},35000);
+    if(this.closed)return;if(!Array.isArray(list))throw Error('Telegram-Empfang liefert ungültige Daten.');
+    if(!this.connected){await this.setStateAsync('info.connection',true,true);this.log.info('Telegram-Empfang aktiv: @'+this.bot);}
+    this.connected=true;this.lastError='';this.lastWarning='';
+    for(const u of list){if(this.closed)return;await this.serial(async()=>{if(u.update_id<this.offset)return;await this.process(u.message);this.offset=u.update_id+1;await this.save();});}
+   }catch(e){
+    if(this.closed)return;this.connected=false;await this.setStateAsync('info.connection',false,true).catch(()=>{});
+    this.lastError=e.message||'Telegram-Empfang gestört.';
+    if(this.lastError!==this.lastWarning||Date.now()-this.lastWarnAt>300000){this.log.warn(this.lastError);this.lastWarning=this.lastError;this.lastWarnAt=Date.now();}
+    if(e.code===401||e.code===404)this.bot='';
+    await this.wait(Math.max(10000,Math.min(3600000,(e.retryAfter||0)*1000)));
+   }
+  }
+ }
+ async process(m){
+  if(typeof m?.text!=='string'||!m.text.startsWith(P.PREFIX+'|'))return;
+  const kid=m.text.split('|')[1],r=[...this.records.values()].find(x=>x.kid===kid);
+  const old=r?.status,result=P.handle(r,m);if(!result)return;
+  await this.save();
+  if(result.kind==='pending'){await this.publish(r);this.log.info('Registrierungsanfrage für '+r.person+' – Freigabe im Admin erforderlich.');}
+  if(result.kind==='status'){await this.publish(r);if(old!==r.status)this.log.info(r.person+': '+old+' → '+r.status+' ('+r.source+')');}
+  if(result.kind==='ack')await this.reply(r,result.nonce);
+ }
+ async reply(r,nonce){try{await this.api('sendMessage',{chat_id:r.telegramId,text:P.ack(r,nonce)});}catch{this.log.warn('Prüfantwort konnte nicht gesendet werden; bitte erneut testen.');}}
+ async publish(r){
+  const base='residents.'+r.person;
+  await this.setObjectNotExistsAsync(base,{type:'channel',common:{name:r.person},native:{}});
+  const status=r.phase==='approved'?r.status:'UNKNOWN';
+  for(const [suffix,type,role,value] of [['status','string','text',status],['available','boolean','indicator',status==='HOME'],['last_seen','string','value.time',r.lastSeen?new Date(r.lastSeen).toISOString():''],['source','string','text',status==='UNKNOWN'?'NONE':r.source]]){
+   const id=base+'.'+suffix;await this.setObjectNotExistsAsync(id,{type:'state',common:{name:suffix,type,role,read:true,write:false},native:{}});await this.setStateAsync(id,value,true);
+  }
+ }
+ async expire(){let changed=false;const now=Date.now(),ttl=Math.max(360,Math.min(86400,Number(this.config.timeout)||900))*1000;
+  for(const r of this.records.values()){
+   if(r.phase==='invited'&&r.expires<=now){r.phase='expired';r.key='';r.invite='';delete r.household;changed=true;}
+   if(r.phase==='approved'&&r.status!=='UNKNOWN'&&now-r.lastSeen>ttl){r.status='UNKNOWN';r.source='NONE';await this.publish(r);changed=true;this.log.info(r.person+': Meldung abgelaufen → UNKNOWN');}
+  }if(changed)await this.save();
+ }
+ admin(o){
+  if(!o?.callback||!/^system\.adapter\.admin\.\d+$/.test(o.from||''))return;
+  if(o.user&&o.user!=='system.user.admin'){this.sendTo(o.from,o.command,{error:'Bewohnerverwaltung nur mit dem ioBroker-Administratorkonto.'},o.callback);return;}
+  this.serial(async()=>{try{if(!this.ready||this.closed)throw Error('GeoCheck-Instanz ist noch nicht bereit. Bitte starten und erneut versuchen.');return await this.command(o.command,o.message||{});}catch(e){return {error:String(e.message||'Unbekannter Fehler')};}}).then(result=>this.sendTo(o.from,o.command,result,o.callback)).catch(()=>{});
+ }
+ async makeQr(r){try{return await require('qrcode').toDataURL(P.qr(r),{width:600,margin:4,errorCorrectionLevel:'M'});}catch(e){throw Error('QR-Code konnte nicht erstellt werden. '+(r.phase==='invited'?'QR-Bibliothek und Einladungsdaten prüfen.':'Neue Einladung erstellen.'));}}
+ async command(cmd,data){
+  const name=String(data.person||'').trim(),r=this.records.get(name);
+  if(cmd==='overview'){
+   let location=null,locationError='';try{location=P.systemCoordinates(await this.getForeignObjectAsync('system.config'));}catch(e){locationError=e.message;}
+   await this.expire();
+   return {version:P.VERSION,bot:this.bot,connected:this.connected,lastError:this.lastError,location,locationError,
+    residents:[...this.records.values()].map(x=>({person:x.person,phase:x.phase,telegramId:x.telegramId||null,status:x.phase==='approved'?x.status:'UNKNOWN',source:x.phase==='approved'?x.source:'NONE',lastSeen:x.lastSeen||0,expires:x.phase==='invited'?x.expires:0})).sort((a,b)=>a.person.localeCompare(b.person,'de'))};
+  }
+  if(cmd==='location'){
+   const {lat,lon}=P.systemCoordinates(await this.getForeignObjectAsync('system.config'));
+   return 'Breitengrad: '+lat.toFixed(6)+' · Längengrad: '+lon.toFixed(6)+' (aus ioBroker)';
+  }
+  if(cmd==='validate'){const system=await this.getForeignObjectAsync('system.config');const me=await this.api('getMe');P.config(this.config,me.username,system);return {result:'Bot @'+me.username+' und Haushaltsdaten gültig. Heimatposition aus ioBroker übernommen.'};}
+  if(!P.validName(name))throw Error('Bitte gültigen Bewohnernamen eintragen.');
+  if(cmd==='issue'||cmd==='rotate'){
+   if(!this.bot)throw Error('Bot noch nicht verbunden. Einstellungen speichern und Adapter starten.');
+   if(cmd==='issue'&&r&&!['expired','revoked'].includes(r.phase))throw Error('Bewohner existiert bereits. Bei Schlüsselwechsel Neu registrieren verwenden.');
+   if(cmd==='rotate'&&(!r||data.confirm!=='JA'))throw Error('Neu registrieren: Bewohner angeben und JA als Bestätigung eingeben.');
+   const next=P.issue(name,P.config(this.config,this.bot,await this.getForeignObjectAsync('system.config')));
+   const qr=await this.makeQr(next);this.records.set(name,next);try{await this.save();}catch(e){if(r)this.records.set(name,r);else this.records.delete(name);throw e;}await this.publish(next);return {result:'Einladung erstellt.',qr,person:name,expires:next.expires};
+  }
+  if(cmd==='qr'){
+   if(!r)throw Error('Zuerst Einladung erstellen.');
+   P.qr(r); // check invitation before accessing its household snapshot
+   const location=P.systemCoordinates(await this.getForeignObjectAsync('system.config'));
+   if(r.household.lat!==location.lat||r.household.lon!==location.lon){
+    r.household={...r.household,...location};await this.save();
+   }
+   return {qr:await this.makeQr(r),person:name,expires:r.expires};
+  }
+  if(!r)throw Error('Bewohner nicht gefunden.');
+  if(cmd==='approve'){if([...this.records.values()].some(x=>x!==r&&x.telegramId===String(data.telegramId)&&['pending','approved','suspended'].includes(x.phase)))throw Error('Telegram-ID bereits einem anderen Bewohner zugeordnet.');const nonce=P.approve(r,String(data.telegramId||'').trim());await this.save();await this.publish(r);if(nonce)await this.reply(r,nonce);return {result:'Bewohner freigegeben. Bei Bedarf Verbindungstest erneut ausführen.'};}
+  if(cmd==='suspend'){if(r.phase!=='approved')throw Error('Nur aktive Bewohner sperren.');r.phase='suspended';}
+  else if(cmd==='resume'){if(r.phase!=='suspended')throw Error('Bewohner ist nicht gesperrt.');r.phase='approved';}
+  else if(cmd==='revoke'){if(data.confirm!=='JA')throw Error('Widerruf mit JA bestätigen.');r.phase='revoked';r.key='';r.invite='';r.telegramId=null;delete r.household;delete r.check;}
+  else if(cmd==='delete'){if(data.confirm!=='JA')throw Error('Löschen mit JA bestätigen.');this.records.delete(name);await this.save();await this.delObjectAsync('residents.'+name,{recursive:true});return {result:'Bewohner und Datenpunkte gelöscht.'};}
+  else throw Error('Unbekannter Befehl.');
+  r.status='UNKNOWN';r.source='NONE';await this.save();await this.publish(r);return {result:'Änderung gespeichert.'};
+ }
+}
+if(require.main===module)new GeoCheck();else module.exports=options=>new GeoCheck(options);

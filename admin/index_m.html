@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="../../css/adapter.css">
+<link rel="stylesheet" href="../../lib/css/materialize.css">
+<script src="../../lib/js/jquery-3.2.1.min.js"></script>
+<script src="../../socket.io/socket.io.js"></script>
+<script src="../../lib/js/materialize.js"></script>
+<script src="../../js/translate.js"></script>
+<script src="words.js"></script>
+<script src="../../js/adapter-settings.js"></script>
+<link rel="stylesheet" href="geocheck-admin.css">
+<script defer src="geocheck-admin.js"></script>
+</head>
+<body>
+<div class="m gc" id="gc">
+<header class="gc-head"><img src="geocheck.svg" alt="" width="43" height="43"><div><h1>GeoCheck</h1><p>Bewohner &amp; Anwesenheit · 0.1.3</p></div><span class="pill" id="connection">Verbindung wird geprüft …</span></header>
+<nav class="gc-tabs" aria-label="Einstellungen"><button type="button" class="selected" id="tabResidents" aria-selected="true">Bewohner</button><button type="button" id="tabSettings" aria-selected="false">Einstellungen</button></nav>
+<div id="notice" role="status" hidden></div>
+<main id="residentsPage">
+ <div class="gc-title"><div><h2>Bewohner verwalten</h2><p>Einladung erstellen, QR-Code scannen und die Anmeldung freigeben.</p></div><button type="button" id="refresh" class="secondary">Aktualisieren</button></div>
+ <div id="botLine" class="gc-bot">Telegram-Verbindung wird geprüft …</div>
+ <div class="gc-grid" id="summary" hidden><div><strong id="total">0</strong><small>Bewohner</small></div><div><strong id="active">0</strong><small>Freigegeben</small></div><div><strong id="pending">0</strong><small>Freigabe ausstehend</small></div></div>
+ <section class="gc-card"><h3>Bewohner hinzufügen</h3><div class="add-row"><label for="person">Name <small>(z. B. MaxMustermann)</small><input type="text" id="person" maxlength="48" autocomplete="off" placeholder="Bewohnername"></label><button type="button" id="issue" disabled>Einladung erstellen</button></div><p class="hint">Der persönliche QR-Code wird sofort angezeigt und ist 15 Minuten gültig.</p></section>
+ <div id="residentList" aria-live="polite"><p class="hint">Bewohner werden geladen …</p></div>
+</main>
+<main id="settingsPage" hidden>
+ <section class="gc-card"><h3>Telegram</h3><p class="hint">Bot bei @BotFather erstellen. Nur GeoCheck darf dessen Nachrichten abrufen.</p>
+ <div class="field"><label for="token">Bot-Token</label><input class="value" type="password" id="token" autocomplete="new-password"></div>
+ <div class="two"><div class="field"><label for="apiId">Telegram API-ID</label><input class="value" type="number" id="apiId" min="1"></div><div class="field"><label for="apiHash">Telegram API-Hash</label><input class="value" id="apiHash" type="password" autocomplete="new-password"></div></div>
+ <a href="https://my.telegram.org/apps" target="_blank" rel="noopener noreferrer">Telegram-API-Daten erstellen</a></section>
+ <section class="gc-card"><h3>Heimatposition</h3><p id="location" class="hint">Wird aus den ioBroker-Systemeinstellungen geladen …</p><p class="hint">Die Heimatposition wird zentral in den ioBroker-Systemeinstellungen geändert.</p></section>
+ <section class="gc-card"><h3>Entfernungsradien</h3><p class="hint">Alle Radien werden in Metern ab der Heimatposition gemessen.</p>
+ <div class="radius"><span class="dot home"></span><div><label for="home">Heimradius – Zu Hause (m)</label><p>Innerhalb des Heimradius: HOME.</p></div><input class="value" type="number" id="home" min="100"></div>
+ <div class="radius"><span class="dot near"></span><div><label for="near">Nahradius – In der Nähe (m)</label><p>Zwischen Heim- und Nahradius: NEARBY.</p></div><input class="value" type="number" id="near" min="101"></div>
+ <div class="radius"><span class="dot far"></span><div><label for="far">Äußerer Radius – Auf dem Heimweg (m)</label><p>Zwischen Nah- und äußerem Radius bei Annäherung: RETURNING. Sonst AWAY. Außerhalb: AWAY.</p></div><input class="value" type="number" id="far" max="100000"></div></section>
+ <section class="gc-card"><h3>Heimnetzwerke &amp; Status</h3><label for="wifi">Heim-WLANs (eine SSID pro Zeile, optional)</label><textarea class="value" id="wifi" rows="3"></textarea><label for="timeout">Statusablauf (Sekunden)</label><input class="value" type="number" id="timeout" min="360" max="86400"><p class="hint">Ein veralteter Status wechselt zu UNKNOWN.</p></section>
+ <p class="hint">Änderungen mit der ioBroker-Schaltfläche Speichern sichern. Danach Einstellungen erneut öffnen.</p>
+ <button type="button" id="validate" class="secondary">Gespeicherte Einstellungen testen</button>
+</main>
+<footer>Nur für Komfortautomation. Nicht für Alarmanlagen oder Zutrittssteuerung verwenden.</footer>
+<dialog id="qrDialog"><div class="qr-top"><h2 id="qrTitle">Einladung</h2><button id="closeQr" class="secondary" type="button" aria-label="Schließen">✕</button></div><p>In der GeoCheck-App „QR-Code scannen“ auswählen.</p><img id="qrImage" alt="Persönlicher Einrichtungs-QR-Code"><p id="qrExpiry"></p><p class="hint">Vertraulich: enthält persönliche Zugangsdaten. Nur dem vorgesehenen Bewohner zeigen. Nach dem Scan den Verbindungstest in der App starten, dann hier die Telegram-ID prüfen und freigeben.</p><button id="doneQr" type="button">Schließen</button></dialog>
+</div>
+</body></html>
