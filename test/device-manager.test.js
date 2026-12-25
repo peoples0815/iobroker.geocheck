@@ -29,15 +29,17 @@ test('real Device Manager protocol: add, native QR dialog, approve, live card, s
  const r=a.records.get('MaxMustermann');assert.equal(payload.key,r.key);
  const png=await a.makeQr(r);assert.match(png,/^data:image\/png;base64,/);assert.deepEqual(Buffer.from(png.split(',')[1],'base64').subarray(0,8),Buffer.from([137,80,78,71,13,10,26,10]));
  answer=await send('dm:actionProgress',{origin:qr.origin,data:{}});assert.equal(answer.type,'result');assert.equal(answer.result.refresh,'devices');
- answer=await send('dm:loadDevices');assert.equal(answer.add.length,1);const card=answer.add[0];assert.match(card.identifier,/QR bereit/);assert.ok(card.actions.some(x=>x.id==='showQr'));assert.equal(card.model.stateId,'geocheck.0.residents.MaxMustermann.status');assert.ok(!JSON.stringify(card).includes(r.key));
- r.phase='pending';r.telegramId='12345';answer=await send('dm:loadDevices');assert.match(answer.add[0].identifier,/Freigabe ausstehend/);
+ answer=await send('dm:loadDevices');assert.equal(answer.add.length,1);const card=answer.add[0];assert.deepEqual(card.identifier,{objectId:'geocheck.0.residents.MaxMustermann',property:'native.cardSummary'});assert.ok(card.actions.some(x=>x.id==='approve'));assert.ok(card.actions.some(x=>x.id==='showQr'));for(const [field,suffix] of [['_status','status'],['_available','available'],['_seen','last_seen'],['_source','source']]){
+  const row=card.customInfo.schema.items[field];assert.equal(row.oid,'geocheck.0.residents.MaxMustermann.'+suffix);assert.equal(row.type,'state');assert.equal(row.readOnly,true);assert.equal(row.foreign,true);
+ }assert.ok(!JSON.stringify(card).includes(r.key));
+ r.phase='pending';r.telegramId='12345'; // no second loadDevices: approval works on the original card
  let confirm=await send('dm:deviceAction',{deviceId:r.person,actionId:'approve'});assert.equal(confirm.type,'confirm');assert.match(confirm.confirm,/12345/);
  let rejected=await send('dm:actionProgress',{origin:confirm.origin,confirm:true},'system.adapter.admin.1');assert.equal(rejected.error.code,403);assert.equal(r.phase,'pending');
  let message=await send('dm:actionProgress',{origin:confirm.origin,confirm:true});assert.equal(message.type,'message');assert.equal(r.phase,'approved');
  await send('dm:actionProgress',{origin:message.origin});
- answer=await send('dm:loadDevices');assert.match(answer.add[0].identifier,/Freigegeben/);
+ answer=await send('dm:loadDevices');assert.equal(r.phase,'approved');
  confirm=await send('dm:deviceAction',{deviceId:r.person,actionId:'suspend'});message=await send('dm:actionProgress',{origin:confirm.origin,confirm:true});await send('dm:actionProgress',{origin:message.origin});assert.equal(r.phase,'suspended');
- answer=await send('dm:loadDevices');assert.match(answer.add[0].identifier,/Gesperrt/);
+ answer=await send('dm:loadDevices');assert.equal(r.phase,'suspended');
  confirm=await send('dm:deviceAction',{deviceId:r.person,actionId:'deleteResident'});answer=await send('dm:actionProgress',{origin:confirm.origin,confirm:false});assert.equal(answer.result.refresh,'none');assert.ok(a.records.has(r.person));
  confirm=await send('dm:deviceAction',{deviceId:r.person,actionId:'deleteResident'});message=await send('dm:actionProgress',{origin:confirm.origin,confirm:true});await send('dm:actionProgress',{origin:message.origin});assert.ok(!a.records.has(r.person));
 });
@@ -46,4 +48,29 @@ test('native administration only: no unauthorized QR, no protected data in list'
  assert.equal(a.records.size,0);
  const config=require('../admin/jsonConfig.json');assert.equal(config.items.residents.items._dm.type,'deviceManager');assert.equal(config.items.settings.items.wifi.minRows,3);assert.ok(!('multiline' in config.items.settings.items.wifi));
  assert.equal(require('../io-package.json').common.adminUI.config,'json');
+});
+
+test('existing channel publishes live registration changes without extra states',async()=>{
+ const {a}=setup();delete a.publish;const changes=[];const states=[];
+ a.setObjectNotExistsAsync=async()=>{};a.extendObjectAsync=async(id,obj)=>{if(obj.native.registration!==undefined)changes.push([id,obj.native.registration]);};a.setStateAsync=async(id)=>states.push(id);
+ const r=P.issue('LiveTest',P.config(a.config,a.bot,await a.getForeignObjectAsync('system.config')));
+ await a.publish(r);r.phase='pending';r.telegramId='12345';await a.publish(r);await a.publish(r);
+ assert.deepEqual(changes,[['residents.LiveTest','QR bereit'],['residents.LiveTest','Freigabe ausstehend · 12345']]);
+ assert.equal(new Set(states).size,5);
+});
+
+test('live reception expires even when the most recent status is already UNKNOWN',async()=>{
+ const {a}=setup();delete a.publish;const changes=[];const written=[];
+ a.setObjectNotExistsAsync=async()=>{};a.extendObjectAsync=async(id,obj)=>{if(obj.native.cardSummary!==undefined)changes.push(obj.native.cardSummary);};a.setStateAsync=async(id,value)=>written.push([id,value]);
+ const r=P.issue('LiveTest',P.config(a.config,a.bot,await a.getForeignObjectAsync('system.config')));
+ r.phase='approved';r.telegramId='12345';a.records.set(r.person,r);
+ await a.publish(r);assert.match(changes.at(-1),/^Noch keine Meldung/);
+ r.lastSeen=Date.now();r.status='AWAY';r.source='GPS';await a.publish(r);
+ assert.match(changes.at(-1),/^Online/);assert.deepEqual(written.at(-4),['residents.LiveTest.status','AWAY']);
+ assert.deepEqual(written.at(-3),['residents.LiveTest.available',false]);
+ r.status='UNKNOWN';await a.publish(r);assert.match(changes.at(-1),/^Online/);
+ r.lastSeen=Date.now()-a.statusTtl()-1;const count=written.length;await a.expire();
+ assert.match(changes.at(-1),/^Offline/);assert.equal(written.length,count);
+ r.phase='suspended';await a.publish(r);assert.match(changes.at(-1),/^Kein Empfang/);
+ assert.equal(new Set(written.map(x=>x[0])).size,5);
 });

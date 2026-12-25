@@ -1,7 +1,7 @@
 {
   "common": {
     "name": "geocheck",
-    "version": "0.1.4",
+    "version": "0.1.7",
     "titleLang": {
       "de": "GeoCheck",
       "en": "GeoCheck"
@@ -38,6 +38,18 @@
       }
     ],
     "news": {
+      "0.1.7": {
+        "de": "Profilbild-Synchronisierung und ressourcenschonende 48-Stunden-Historie",
+        "en": "Profile image sync and resource-efficient 48-hour history"
+      },
+      "0.1.6": {
+        "de": "Bewohnerkarten mit Live-Empfang, Anwesenheit, Quelle und letzter Meldung",
+        "en": "Resident cards with live reception, presence, source and last seen"
+      },
+      "0.1.5": {
+        "de": "Live-Registrierungsstatus und Wartebestätigung für die App",
+        "en": "Live registration status and pending acknowledgement for the app"
+      },
       "0.1.4": {
         "de": "Native ioBroker-Konfiguration, Bewohner im Geräte-Manager, QR-Dialoge und responsive Eingabefelder.",
         "en": "Native ioBroker configuration and Device Manager with QR dialogs and responsive inputs."
@@ -60,7 +72,10 @@
     "supportedMessages": {
       "custom": true,
       "deviceManager": true
-    }
+    },
+    "webComponents": [
+      "webcomponents/history.json"
+    ]
   },
   "native": {
     "token": "",

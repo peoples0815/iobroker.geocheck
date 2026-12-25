@@ -1,0 +1,67 @@
+{
+  "$schema": "https://raw.githubusercontent.com/ioBroker/web-components/main/schemas/manifest.json",
+  "manifestVersion": 1,
+  "tag": "geocheck-history",
+  "name": {
+    "en": "GeoCheck resident card",
+    "de": "GeoCheck Bewohnerkarte"
+  },
+  "description": {
+    "en": "Resident profile, current status and 24/48-hour timeline.",
+    "de": "Profil, Live-Status und 24-/48-Stunden-Zeitleiste eines Bewohners."
+  },
+  "icon": "history.svg",
+  "module": "history.js",
+  "size": {
+    "width": 390,
+    "height": 350
+  },
+  "settings": {
+    "type": "panel",
+    "items": {
+      "oid": {
+        "type": "objectId",
+        "label": {
+          "en": "History data point",
+          "de": "Historien-Datenpunkt"
+        },
+        "types": "state",
+        "default": ""
+      },
+      "heading": {
+        "type": "text",
+        "label": {
+          "en": "Name (optional override)",
+          "de": "Name (optional überschreiben)"
+        },
+        "default": ""
+      },
+      "hours": {
+        "type": "select",
+        "label": {
+          "en": "Period",
+          "de": "Zeitraum"
+        },
+        "options": [
+          {
+            "value": "24",
+            "label": "24 h"
+          },
+          {
+            "value": "48",
+            "label": "48 h"
+          }
+        ],
+        "default": "48"
+      },
+      "showTelegramId": {
+        "type": "checkbox",
+        "label": {
+          "en": "Show Telegram ID",
+          "de": "Telegram-ID anzeigen"
+        },
+        "default": true
+      }
+    }
+  }
+}

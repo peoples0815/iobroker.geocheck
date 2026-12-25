@@ -12,7 +12,7 @@ test('QR personal and single use; pending cannot send status; approval binds ID'
  assert.equal(P.handle(r,msg,now),null);assert.throws(()=>P.approve(r,'9999',now));
  assert.equal(P.approve(r,'1234',now),nonce);assert.equal(P.handle(r,make(r,'PRESENCECHECK|'+r.person+'|HOME|'+now+'|BOTH',9999),now),null);
  assert.equal(P.handle(r,msg,now).kind,'status');assert.equal(r.status,'HOME');assert.equal(P.handle(r,msg,now),null);
- assert.equal(P.open(r,P.ack(r,nonce,now)),['GEOCHECK_ACK',r.person,nonce,now,'0.1.4','OK'].join('|'));
+ assert.equal(P.open(r,P.ack(r,nonce,now)),['GEOCHECK_ACK',r.person,nonce,now,'0.1.7','OK'].join('|'));
  r.phase='suspended';assert.equal(P.handle(r,make(r,'PRESENCECHECK|'+r.person+'|AWAY|'+(now+1)+'|GPS'),now+1),null);
  r.phase='revoked';assert.equal(P.handle(r,make(r,check),now),null);
  assert.throws(()=>P.open(other,msg.text));
@@ -49,4 +49,21 @@ test('system location only; numbers, decimal strings, missing and invalid values
  assert.equal(resolved.lat,49.123456);assert.equal(resolved.lon,10.654321);
  const payload=JSON.parse(P.qr(P.issue('Test',resolved,now),now).split(':').slice(1).join(':'));
  assert.equal(payload.lat,49.123456);assert.equal(payload.lon,10.654321);
+});
+test('pending confirmation extends manual approval for new apps; legacy stays compatible',()=>{
+ const r=P.issue('LiveTest',household,now);
+ const request='GEOCHECK_CHECK|'+r.person+'|'+now+'|'+nonce+'|'+r.invite;
+ assert.deepEqual(P.handle(r,make(r,request+'|PENDING_V1'),now),{kind:'pending',nonce,wait:true});
+ assert.equal(P.open(r,P.ack(r,nonce,now,'PENDING')),['GEOCHECK_ACK',r.person,nonce,now,'0.1.7','PENDING'].join('|'));
+ assert.equal(r.phase,'pending');
+ assert.equal(P.handle(r,make(r,request,555),now),null);
+ assert.equal(P.handle(r,make(r,request),now+8000).wait,true);
+ assert.equal(P.approve(r,'1234',now+280000),nonce);
+ const legacy=P.issue('Legacy',household,now);
+ const old='GEOCHECK_CHECK|'+legacy.person+'|'+now+'|'+nonce+'|'+legacy.invite;
+ assert.equal(P.handle(legacy,make(legacy,old),now).wait,false);
+ assert.equal(P.approve(legacy,'1234',now+60000),null);
+ const expired=P.issue('Expired',household,now);
+ P.handle(expired,make(expired,'GEOCHECK_CHECK|'+expired.person+'|'+now+'|'+nonce+'|'+expired.invite+'|PENDING_V1'),now);
+ assert.equal(P.approve(expired,'1234',now+311000),null);
 });

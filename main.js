@@ -1,9 +1,9 @@
 'use strict';
 const utils=require('@iobroker/adapter-core');
-const fs=require('node:fs/promises'),path=require('node:path'),crypto=require('node:crypto'),P=require('./lib/protocol');
+const fs=require('node:fs/promises'),path=require('node:path'),crypto=require('node:crypto'),P=require('./lib/protocol'),H=require('./lib/history');
 class GeoCheck extends utils.Adapter{
  constructor(options={}){
-  super({...options,name:'geocheck'});this.records=new Map();this.offset=0;this.closed=false;this.queue=Promise.resolve();this.bot='';this.connected=false;this.ready=false;this.requests=new Set();this.lastError='Telegram-Empfang noch nicht bestätigt.';this.lastWarning='';this.lastWarnAt=0;
+  super({...options,name:'geocheck'});this.records=new Map();this.cardSummaries=new Map();this.historyValues=new Map();this.profileValues=new Map();this.offset=0;this.closed=false;this.queue=Promise.resolve();this.bot='';this.connected=false;this.ready=false;this.requests=new Set();this.lastError='Telegram-Empfang noch nicht bestätigt.';this.lastWarning='';this.lastWarnAt=0;
   this.on('ready',()=>this.start().catch(()=>this.log.error('GeoCheck konnte nicht gestartet werden. Systemschlüssel und gespeicherte Bewohnerdaten prüfen.')));
   this.on('message',o=>this.admin(o));
   this.on('unload',cb=>{this.closed=true;clearInterval(this.timer);for(const request of this.requests)request.abort();this.cancelWait?.();try{this.setStateAsync('info.connection',false,true).catch(()=>{});}catch{}cb();});
@@ -19,7 +19,13 @@ class GeoCheck extends utils.Adapter{
    this.offset=data.offset||0;this.records=new Map(data.records.map(r=>[r.person,r]));
   }catch(e){if(e.code!=='ENOENT')throw e;}
   await this.setObjectNotExistsAsync('residents',{type:'channel',common:{name:'Bewohner'},native:{}});
-  await this.expire();for(const r of this.records.values())await this.publish(r);
+  await this.expire();
+  let initialized=false;
+  for(const r of this.records.values()){
+   if(r.phase==='approved'&&!Array.isArray(r.history)){initialized=H.record(r,r.status)||initialized;}
+   await this.publish(r);
+  }
+  if(initialized)await this.save();
   if(this.closed)return;
   const {ResidentManager}=require('./lib/resident-manager');this.dm=new ResidentManager(this);this.ready=true;
   this.timer=setInterval(()=>this.serial(()=>this.expire()).catch(()=>this.log.error('Statusprüfung fehlgeschlagen.')),15000);
@@ -64,25 +70,54 @@ class GeoCheck extends utils.Adapter{
  async process(m){
   if(typeof m?.text!=='string'||!m.text.startsWith(P.PREFIX+'|'))return;
   const kid=m.text.split('|')[1],r=[...this.records.values()].find(x=>x.kid===kid);
-  const old=r?.status,result=P.handle(r,m);if(!result)return;
+  const old=r?.status,oldPhase=r?.phase,result=P.handle(r,m);if(!result)return;
+  if(result.kind==='status'){H.record(r,r.status,r.lastSeen);H.prune(r);}
   await this.save();
-  if(result.kind==='pending'){await this.publish(r);this.log.info('Registrierungsanfrage für '+r.person+' – Freigabe im Admin erforderlich.');}
+  if(result.kind==='profile'){
+   await this.publishProfile(r);
+   try{await this.api('sendMessage',{chat_id:r.telegramId,text:P.profileAck(r,result.hash)});}catch{this.log.warn('Profilbild-Bestätigung konnte nicht gesendet werden.');}
+   return;
+  }
+  if(result.kind==='pending'){await this.publish(r);if(oldPhase!=='pending')this.log.info('Registrierungsanfrage für '+r.person+' – Freigabe im Admin erforderlich.');if(result.wait)await this.reply(r,result.nonce,'PENDING');}
   if(result.kind==='status'){await this.publish(r);if(old!==r.status)this.log.info(r.person+': '+old+' → '+r.status+' ('+r.source+')');}
   if(result.kind==='ack')await this.reply(r,result.nonce);
  }
- async reply(r,nonce){try{await this.api('sendMessage',{chat_id:r.telegramId,text:P.ack(r,nonce)});}catch{this.log.warn('Prüfantwort konnte nicht gesendet werden; bitte erneut testen.');}}
+ async reply(r,nonce,status='OK'){try{await this.api('sendMessage',{chat_id:r.telegramId,text:P.ack(r,nonce,Date.now(),status)});}catch{this.log.warn('Prüfantwort konnte nicht gesendet werden; bitte erneut testen.');}}
  async publish(r){
   const base='residents.'+r.person;
   await this.setObjectNotExistsAsync(base,{type:'channel',common:{name:r.person},native:{}});
+  await this.publishCardSummary(r);await this.publishProfile(r);await this.publishHistory(r);
   const status=r.phase==='approved'?r.status:'UNKNOWN';
   for(const [suffix,type,role,value] of [['status','string','text',status],['available','boolean','indicator',status==='HOME'],['last_seen','string','value.time',r.lastSeen?new Date(r.lastSeen).toISOString():''],['source','string','text',status==='UNKNOWN'?'NONE':r.source]]){
    const id=base+'.'+suffix;await this.setObjectNotExistsAsync(id,{type:'state',common:{name:suffix,type,role,read:true,write:false},native:{}});await this.setStateAsync(id,value,true);
   }
  }
- async expire(){let changed=false;const now=Date.now(),ttl=Math.max(360,Math.min(86400,Number(this.config.timeout)||900))*1000;
+ async publishHistory(r){
+  const id='residents.'+r.person+'.history',value=H.payload(r);
+  if(this.historyValues.get(r.person)===value)return;
+  await this.setObjectNotExistsAsync(id,{type:'state',common:{name:'Statushistorie (48 h)',type:'string',role:'json',read:true,write:false},native:{}});
+  await this.setStateAsync(id,value,true);this.historyValues.set(r.person,value);
+ }
+ async publishProfile(r){
+  const value=r.avatar?'data:image/jpeg;base64,'+r.avatar:'';
+  if(this.profileValues.get(r.person)===value)return;
+  await this.extendObjectAsync('residents.'+r.person,{native:{profileImage:value}});this.profileValues.set(r.person,value);
+ }
+ statusTtl(){return Math.max(360,Math.min(86400,Number(this.config.timeout)||900))*1000;}
+ async publishCardSummary(r,now=Date.now()){
+  const native=require('./lib/resident-manager').cardSummary(r,now,this.statusTtl());
+  const fingerprint=JSON.stringify(native);
+  if(this.cardSummaries.get(r.person)!==fingerprint){
+   await this.extendObjectAsync('residents.'+r.person,{native});this.cardSummaries.set(r.person,fingerprint);
+  }
+ }
+ async expire(){let changed=false;const now=Date.now(),ttl=this.statusTtl();
   for(const r of this.records.values()){
-   if(r.phase==='invited'&&r.expires<=now){r.phase='expired';r.key='';r.invite='';delete r.household;changed=true;}
-   if(r.phase==='approved'&&r.status!=='UNKNOWN'&&now-r.lastSeen>ttl){r.status='UNKNOWN';r.source='NONE';await this.publish(r);changed=true;this.log.info(r.person+': Meldung abgelaufen → UNKNOWN');}
+   if(r.phase==='invited'&&r.expires<=now){r.phase='expired';r.key='';r.invite='';delete r.household;await this.publish(r);changed=true;}
+   if(r.phase==='approved'&&r.status!=='UNKNOWN'&&now-r.lastSeen>ttl){r.status='UNKNOWN';r.source='NONE';if(Array.isArray(r.history))H.record(r,'UNKNOWN',Math.min(now,r.lastSeen+ttl));await this.publish(r);changed=true;this.log.info(r.person+': Meldung abgelaufen → UNKNOWN');}
+   // UNKNOWN can also be a fresh, valid heartbeat. Update reception when it expires, even if the status itself does not change.
+   if(this.cardSummaries.has(r.person))await this.publishCardSummary(r,now);
+   if(H.prune(r,now)){await this.publishHistory(r);changed=true;}
   }if(changed)await this.save();
  }
  admin(o){
@@ -123,13 +158,13 @@ class GeoCheck extends utils.Adapter{
    return {qr:await this.makeQr(r),person:name,expires:r.expires};
   }
   if(!r)throw Error('Bewohner nicht gefunden.');
-  if(cmd==='approve'){if([...this.records.values()].some(x=>x!==r&&x.telegramId===String(data.telegramId)&&['pending','approved','suspended'].includes(x.phase)))throw Error('Telegram-ID bereits einem anderen Bewohner zugeordnet.');const nonce=P.approve(r,String(data.telegramId||'').trim());await this.save();await this.publish(r);if(nonce)await this.reply(r,nonce);return {result:'Bewohner freigegeben. Bei Bedarf Verbindungstest erneut ausführen.'};}
+  if(cmd==='approve'){if([...this.records.values()].some(x=>x!==r&&x.telegramId===String(data.telegramId)&&['pending','approved','suspended'].includes(x.phase)))throw Error('Telegram-ID bereits einem anderen Bewohner zugeordnet.');const nonce=P.approve(r,String(data.telegramId||'').trim());H.record(r,'UNKNOWN');await this.save();await this.publish(r);if(nonce)await this.reply(r,nonce);return {result:'Bewohner freigegeben. Bei Bedarf Verbindungstest erneut ausführen.'};}
   if(cmd==='suspend'){if(r.phase!=='approved')throw Error('Nur aktive Bewohner sperren.');r.phase='suspended';}
   else if(cmd==='resume'){if(r.phase!=='suspended')throw Error('Bewohner ist nicht gesperrt.');r.phase='approved';}
-  else if(cmd==='revoke'){if(data.confirm!=='JA')throw Error('Widerruf mit JA bestätigen.');r.phase='revoked';r.key='';r.invite='';r.telegramId=null;delete r.household;delete r.check;}
-  else if(cmd==='delete'){if(data.confirm!=='JA')throw Error('Löschen mit JA bestätigen.');this.records.delete(name);await this.save();await this.delObjectAsync('residents.'+name,{recursive:true});return {result:'Bewohner und Datenpunkte gelöscht.'};}
+  else if(cmd==='revoke'){if(data.confirm!=='JA')throw Error('Widerruf mit JA bestätigen.');r.phase='revoked';r.key='';r.invite='';r.telegramId=null;delete r.household;delete r.check;delete r.avatar;delete r.avatarHash;delete r.avatarStamp;}
+  else if(cmd==='delete'){if(data.confirm!=='JA')throw Error('Löschen mit JA bestätigen.');this.records.delete(name);this.cardSummaries.delete(name);this.historyValues.delete(name);this.profileValues.delete(name);await this.save();await this.delObjectAsync('residents.'+name,{recursive:true});return {result:'Bewohner und Datenpunkte gelöscht.'};}
   else throw Error('Unbekannter Befehl.');
-  r.status='UNKNOWN';r.source='NONE';await this.save();await this.publish(r);return {result:'Änderung gespeichert.'};
+  r.status='UNKNOWN';r.source='NONE';if(Array.isArray(r.history)||r.phase==='approved')H.record(r,'UNKNOWN');await this.save();await this.publish(r);return {result:'Änderung gespeichert.'};
  }
 }
 if(require.main===module)new GeoCheck();else module.exports=options=>new GeoCheck(options);
