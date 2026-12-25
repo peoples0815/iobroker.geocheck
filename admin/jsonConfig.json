@@ -1,0 +1,192 @@
+{
+  "type": "tabs",
+  "items": {
+    "settings": {
+      "type": "panel",
+      "label": "Einstellungen",
+      "items": {
+        "_telegram": {
+          "type": "header",
+          "text": "Telegram",
+          "size": 3,
+          "sm": 12
+        },
+        "_alive": {
+          "type": "alive",
+          "sm": 12
+        },
+        "token": {
+          "type": "password",
+          "label": "Bot-Token",
+          "xs": 12,
+          "sm": 12
+        },
+        "apiId": {
+          "type": "number",
+          "label": "Telegram API-ID",
+          "xs": 12,
+          "sm": 4,
+          "min": 1,
+          "max": 2147483647,
+          "step": 1
+        },
+        "apiHash": {
+          "type": "password",
+          "label": "Telegram API-Hash",
+          "xs": 12,
+          "sm": 8
+        },
+        "_api": {
+          "type": "staticLink",
+          "text": "Telegram API-Daten erstellen",
+          "href": "https://my.telegram.org/apps",
+          "sm": 12
+        },
+        "_connection": {
+          "type": "state",
+          "oid": "info.connection",
+          "label": "Telegram-Empfang",
+          "control": "text",
+          "trueText": "Verbunden",
+          "falseText": "Nicht verbunden",
+          "xs": 12,
+          "sm": 6
+        },
+        "_validate": {
+          "type": "sendTo",
+          "label": "Gespeicherte Einstellungen testen",
+          "command": "nativeValidate",
+          "jsonData": "{}",
+          "variant": "outlined",
+          "xs": 12,
+          "sm": 6
+        },
+        "_homeSection": {
+          "type": "header",
+          "text": "Heimatposition",
+          "size": 3,
+          "sm": 12
+        },
+        "_location": {
+          "type": "textSendTo",
+          "label": "ioBroker-Systemstandort",
+          "command": "nativeLocation",
+          "data": {},
+          "container": "text",
+          "sm": 12
+        },
+        "_locationHelp": {
+          "type": "staticText",
+          "text": "Breitengrad und Längengrad werden aus den ioBroker-Systemeinstellungen übernommen.",
+          "sm": 12
+        },
+        "_radii": {
+          "type": "header",
+          "text": "Entfernungsradien",
+          "size": 3,
+          "sm": 12
+        },
+        "home": {
+          "type": "number",
+          "label": "Heimradius",
+          "min": 100,
+          "max": 99998,
+          "step": 1,
+          "help": "Innerhalb dieses Radius: Zu Hause (HOME).",
+          "xs": 12,
+          "sm": 4,
+          "unit": "m"
+        },
+        "near": {
+          "type": "number",
+          "label": "Nahradius",
+          "min": 101,
+          "max": 99999,
+          "step": 1,
+          "help": "Zwischen Heim- und Nahradius: In der Nähe (NEARBY).",
+          "xs": 12,
+          "sm": 4,
+          "unit": "m"
+        },
+        "far": {
+          "type": "number",
+          "label": "Äußerer Radius",
+          "min": 102,
+          "max": 100000,
+          "step": 1,
+          "help": "Bei Annäherung innerhalb dieses Radius: Auf dem Heimweg (RETURNING), sonst Abwesend (AWAY).",
+          "xs": 12,
+          "sm": 4,
+          "unit": "m"
+        },
+        "_radiusHelp": {
+          "type": "staticText",
+          "text": "Alle drei Werte sind Radien ab der Heimatposition und müssen aufsteigend sein. Außerhalb des äußeren Radius: Abwesend. Ändere die Werte bei bereits registrierten Geräten auch in der App.",
+          "sm": 12
+        },
+        "_network": {
+          "type": "header",
+          "text": "Heimnetzwerke und Statusüberwachung",
+          "size": 3,
+          "sm": 12
+        },
+        "wifi": {
+          "type": "text",
+          "label": "Heim-WLANs (eine SSID pro Zeile, optional)",
+          "minRows": 3,
+          "maxRows": 6,
+          "xs": 12,
+          "sm": 8
+        },
+        "timeout": {
+          "type": "number",
+          "label": "Statusablauf",
+          "min": 360,
+          "max": 86400,
+          "step": 1,
+          "unit": "s",
+          "help": "Ohne aktuelle Meldung wechselt der Status zu UNKNOWN.",
+          "xs": 12,
+          "sm": 4
+        },
+        "_saveHelp": {
+          "type": "staticText",
+          "text": "Bitte geänderte Einstellungen speichern und die Instanz starten, bevor du Bewohner einlädst.",
+          "sm": 12
+        },
+        "_safety": {
+          "type": "staticText",
+          "text": "Nur für Komfortautomation – nicht für Alarmanlagen oder Zutrittssteuerung.",
+          "sm": 12
+        }
+      }
+    },
+    "residents": {
+      "type": "panel",
+      "label": "Bewohner",
+      "items": {
+        "_dm": {
+          "type": "deviceManager",
+          "sm": 12,
+          "smallCards": true,
+          "style": {
+            "width": "100%",
+            "height": "100%",
+            "overflow": "hidden"
+          }
+        }
+      },
+      "style": {
+        "width": "100%",
+        "height": "100%",
+        "overflow": "hidden"
+      },
+      "innerStyle": {
+        "width": "100%",
+        "height": "100%",
+        "overflow": "hidden"
+      }
+    }
+  },
+  "i18n": {}
+}

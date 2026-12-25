@@ -20,7 +20,8 @@ class GeoCheck extends utils.Adapter{
   }catch(e){if(e.code!=='ENOENT')throw e;}
   await this.setObjectNotExistsAsync('residents',{type:'channel',common:{name:'Bewohner'},native:{}});
   await this.expire();for(const r of this.records.values())await this.publish(r);
-  if(this.closed)return;this.ready=true;
+  if(this.closed)return;
+  const {ResidentManager}=require('./lib/resident-manager');this.dm=new ResidentManager(this);this.ready=true;
   this.timer=setInterval(()=>this.serial(()=>this.expire()).catch(()=>this.log.error('Statusprüfung fehlgeschlagen.')),15000);
   this.poll().catch(()=>this.log.error('Telegram-Abfrage gestoppt.'));
   this.log.warn('GeoCheck nur für Komfortautomation verwenden, nicht für Alarm oder Zutrittssteuerung.');
@@ -85,9 +86,10 @@ class GeoCheck extends utils.Adapter{
   }if(changed)await this.save();
  }
  admin(o){
+  if(typeof o?.command==='string'&&o.command.startsWith('dm:'))return;
   if(!o?.callback||!/^system\.adapter\.admin\.\d+$/.test(o.from||''))return;
   if(o.user&&o.user!=='system.user.admin'){this.sendTo(o.from,o.command,{error:'Bewohnerverwaltung nur mit dem ioBroker-Administratorkonto.'},o.callback);return;}
-  this.serial(async()=>{try{if(!this.ready||this.closed)throw Error('GeoCheck-Instanz ist noch nicht bereit. Bitte starten und erneut versuchen.');return await this.command(o.command,o.message||{});}catch(e){return {error:String(e.message||'Unbekannter Fehler')};}}).then(result=>this.sendTo(o.from,o.command,result,o.callback)).catch(()=>{});
+  this.serial(async()=>{try{if(!this.ready||this.closed)throw Error('GeoCheck-Instanz ist noch nicht bereit. Bitte starten und erneut versuchen.');const cmd=o.command==='nativeLocation'?'location':o.command==='nativeValidate'?'validate':o.command;const result=await this.command(cmd,o.message||{});return o.command==='nativeValidate'?{result:result.result}:result;}catch(e){return o.command==='nativeLocation'?{text:String(e.message||'Standort nicht verfügbar')}:{error:String(e.message||'Unbekannter Fehler')};}}).then(result=>this.sendTo(o.from,o.command,result,o.callback)).catch(()=>{});
  }
  async makeQr(r){try{return await require('qrcode').toDataURL(P.qr(r),{width:600,margin:4,errorCorrectionLevel:'M'});}catch(e){throw Error('QR-Code konnte nicht erstellt werden. '+(r.phase==='invited'?'QR-Bibliothek und Einladungsdaten prüfen.':'Neue Einladung erstellen.'));}}
  async command(cmd,data){

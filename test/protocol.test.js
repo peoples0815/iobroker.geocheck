@@ -12,7 +12,7 @@ test('QR personal and single use; pending cannot send status; approval binds ID'
  assert.equal(P.handle(r,msg,now),null);assert.throws(()=>P.approve(r,'9999',now));
  assert.equal(P.approve(r,'1234',now),nonce);assert.equal(P.handle(r,make(r,'PRESENCECHECK|'+r.person+'|HOME|'+now+'|BOTH',9999),now),null);
  assert.equal(P.handle(r,msg,now).kind,'status');assert.equal(r.status,'HOME');assert.equal(P.handle(r,msg,now),null);
- assert.equal(P.open(r,P.ack(r,nonce,now)),['GEOCHECK_ACK',r.person,nonce,now,'0.1.3','OK'].join('|'));
+ assert.equal(P.open(r,P.ack(r,nonce,now)),['GEOCHECK_ACK',r.person,nonce,now,'0.1.4','OK'].join('|'));
  r.phase='suspended';assert.equal(P.handle(r,make(r,'PRESENCECHECK|'+r.person+'|AWAY|'+(now+1)+'|GPS'),now+1),null);
  r.phase='revoked';assert.equal(P.handle(r,make(r,check),now),null);
  assert.throws(()=>P.open(other,msg.text));
