@@ -13,8 +13,8 @@
   "icon": "history.svg",
   "module": "history.js",
   "size": {
-    "width": 390,
-    "height": 350
+    "width": 320,
+    "height": 280
   },
   "settings": {
     "type": "panel",
@@ -52,7 +52,7 @@
             "label": "48 h"
           }
         ],
-        "default": "48"
+        "default": "24"
       },
       "showTelegramId": {
         "type": "checkbox",

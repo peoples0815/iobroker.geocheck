@@ -12,7 +12,7 @@ test('QR personal and single use; pending cannot send status; approval binds ID'
  assert.equal(P.handle(r,msg,now),null);assert.throws(()=>P.approve(r,'9999',now));
  assert.equal(P.approve(r,'1234',now),nonce);assert.equal(P.handle(r,make(r,'PRESENCECHECK|'+r.person+'|HOME|'+now+'|BOTH',9999),now),null);
  assert.equal(P.handle(r,msg,now).kind,'status');assert.equal(r.status,'HOME');assert.equal(P.handle(r,msg,now),null);
- assert.equal(P.open(r,P.ack(r,nonce,now)),['GEOCHECK_ACK',r.person,nonce,now,'0.1.7','OK'].join('|'));
+ assert.equal(P.open(r,P.ack(r,nonce,now)),['GEOCHECK_ACK',r.person,nonce,now,'0.1.8','OK'].join('|'));
  r.phase='suspended';assert.equal(P.handle(r,make(r,'PRESENCECHECK|'+r.person+'|AWAY|'+(now+1)+'|GPS'),now+1),null);
  r.phase='revoked';assert.equal(P.handle(r,make(r,check),now),null);
  assert.throws(()=>P.open(other,msg.text));
@@ -54,7 +54,7 @@ test('pending confirmation extends manual approval for new apps; legacy stays co
  const r=P.issue('LiveTest',household,now);
  const request='GEOCHECK_CHECK|'+r.person+'|'+now+'|'+nonce+'|'+r.invite;
  assert.deepEqual(P.handle(r,make(r,request+'|PENDING_V1'),now),{kind:'pending',nonce,wait:true});
- assert.equal(P.open(r,P.ack(r,nonce,now,'PENDING')),['GEOCHECK_ACK',r.person,nonce,now,'0.1.7','PENDING'].join('|'));
+ assert.equal(P.open(r,P.ack(r,nonce,now,'PENDING')),['GEOCHECK_ACK',r.person,nonce,now,'0.1.8','PENDING'].join('|'));
  assert.equal(r.phase,'pending');
  assert.equal(P.handle(r,make(r,request,555),now),null);
  assert.equal(P.handle(r,make(r,request),now+8000).wait,true);

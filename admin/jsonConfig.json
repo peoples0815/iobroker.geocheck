@@ -165,6 +165,21 @@
       "type": "panel",
       "label": "Bewohner",
       "items": {
+        "_cards": {
+          "type": "custom",
+          "url": "custom/residents-v018.js",
+          "name": "GeoCheckResidents018/Components/Residents",
+          "bundlerType": "module",
+          "i18n": false,
+          "sm": 12,
+          "guiApi": 2
+        }
+      }
+    },
+    "standardResidents": {
+      "type": "panel",
+      "label": "Standardverwaltung",
+      "items": {
         "_dm": {
           "type": "deviceManager",
           "sm": 12,

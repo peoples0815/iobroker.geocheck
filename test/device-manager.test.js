@@ -46,7 +46,7 @@ test('real Device Manager protocol: add, native QR dialog, approve, live card, s
 test('native administration only: no unauthorized QR, no protected data in list',async()=>{
  const {send,a}=setup();const bad=await send('dm:instanceInfo',{},'system.adapter.admin.0','system.user.other');assert.equal(bad.error.code,403);
  assert.equal(a.records.size,0);
- const config=require('../admin/jsonConfig.json');assert.equal(config.items.residents.items._dm.type,'deviceManager');assert.equal(config.items.settings.items.wifi.minRows,3);assert.ok(!('multiline' in config.items.settings.items.wifi));
+ const config=require('../admin/jsonConfig.json');assert.equal(config.items.standardResidents.items._dm.type,'deviceManager');assert.equal(config.items.settings.items.wifi.minRows,3);assert.ok(!('multiline' in config.items.settings.items.wifi));
  assert.equal(require('../io-package.json').common.adminUI.config,'json');
 });
 

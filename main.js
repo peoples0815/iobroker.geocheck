@@ -128,6 +128,8 @@ class GeoCheck extends utils.Adapter{
  }
  async makeQr(r){try{return await require('qrcode').toDataURL(P.qr(r),{width:600,margin:4,errorCorrectionLevel:'M'});}catch(e){throw Error('QR-Code konnte nicht erstellt werden. '+(r.phase==='invited'?'QR-Bibliothek und Einladungsdaten prüfen.':'Neue Einladung erstellen.'));}}
  async command(cmd,data){
+  if(cmd==='cardsOverview'){await this.expire();return require('./lib/cards').overview(this);}
+  if(cmd==='cardsAction')return require('./lib/cards').action(this,data);
   const name=String(data.person||'').trim(),r=this.records.get(name);
   if(cmd==='overview'){
    let location=null,locationError='';try{location=P.systemCoordinates(await this.getForeignObjectAsync('system.config'));}catch(e){locationError=e.message;}

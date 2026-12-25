@@ -1,7 +1,7 @@
 {
   "common": {
     "name": "geocheck",
-    "version": "0.1.7",
+    "version": "0.1.8",
     "titleLang": {
       "de": "GeoCheck",
       "en": "GeoCheck"
@@ -38,6 +38,10 @@
       }
     ],
     "news": {
+      "0.1.8": {
+        "de": "Kompakte Bewohnerkarten mit Live-Status und 24-/48-Stunden-Zeitleiste im nativen Admin.",
+        "en": "Compact resident cards with live status and 24/48-hour timeline in native Admin."
+      },
       "0.1.7": {
         "de": "Profilbild-Synchronisierung und ressourcenschonende 48-Stunden-Historie",
         "en": "Profile image sync and resource-efficient 48-hour history"
