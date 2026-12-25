@@ -1,6 +1,6 @@
 {
   "name": "iobroker.geocheck",
-  "version": "0.1.8",
+  "version": "0.2.0",
   "description": "GeoCheck Anwesenheit über Telegram",
   "main": "main.js",
   "author": "peoples0815",

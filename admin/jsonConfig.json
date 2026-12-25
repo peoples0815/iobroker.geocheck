@@ -17,29 +17,18 @@
         },
         "token": {
           "type": "password",
-          "label": "Bot-Token",
+          "label": "Empfangsbot-Token (nur ioBroker)",
           "xs": 12,
           "sm": 12
         },
-        "apiId": {
-          "type": "number",
-          "label": "Telegram API-ID",
-          "xs": 12,
-          "sm": 4,
-          "min": 1,
-          "max": 2147483647,
-          "step": 1
+        "ownerId": {
+          "type": "text",
+          "label": "Telegram-ID des Administrators (optional, für zusätzliche Zuordnungssicherheit)",
+          "sm": 12
         },
-        "apiHash": {
-          "type": "password",
-          "label": "Telegram API-Hash",
-          "xs": 12,
-          "sm": 8
-        },
-        "_api": {
-          "type": "staticLink",
-          "text": "Telegram API-Daten erstellen",
-          "href": "https://my.telegram.org/apps",
+        "_botHelp": {
+          "type": "staticText",
+          "text": "Einstellungen speichern, dann testen: GeoCheck aktiviert Bot-zu-Bot und Bot-Verwaltung. Neue Bewohner erhalten einen eigenen Sendebot. Keine API-ID oder API-Hash erforderlich.",
           "sm": 12
         },
         "_connection": {
@@ -167,8 +156,8 @@
       "items": {
         "_cards": {
           "type": "custom",
-          "url": "custom/residents-v018.js",
-          "name": "GeoCheckResidents018/Components/Residents",
+          "url": "custom/residents-v020.js",
+          "name": "GeoCheckResidents020/Components/Residents",
           "bundlerType": "module",
           "i18n": false,
           "sm": 12,

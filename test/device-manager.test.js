@@ -1,4 +1,5 @@
 'use strict';
+const B=require('./bot-fixture');
 const test=require('node:test'),assert=require('node:assert/strict'),EventEmitter=require('node:events'),Module=require('node:module'),P=require('../lib/protocol');
 const {ResidentManager}=require('../lib/resident-manager');
 const original=Module._load;let factory;
@@ -9,7 +10,7 @@ function setup(){
  a.getForeignObjectAsync=async()=>({common:{latitude:49.9,longitude:10.9}});
  a.save=async()=>{};a.publish=async()=>{};a.delObjectAsync=async()=>{};a.reply=async()=>{};
  a.log={info(){},warn(){},debug(){},error(e){throw e;}};
- a.dm=new ResidentManager(a);
+ B.mock(a);a.dm=new ResidentManager(a);
  let seq=0,pending=new Map();
  a.sendTo=(_target,_cmd,result,callback)=>{const waiter=pending.get(callback.id);if(waiter){pending.delete(callback.id);waiter(result);}};
  const send=(command,message={},from='system.adapter.admin.0',user='system.user.admin')=>new Promise((resolve,reject)=>{
@@ -23,8 +24,8 @@ test('real Device Manager protocol: add, native QR dialog, approve, live card, s
  let answer=await send('dm:instanceInfo');assert.equal(answer.apiVersion,'v3');assert.equal(answer.actions.find(x=>x.id==='addResident').disabled,false);
  answer=await send('dm:loadDevices');assert.deepEqual(answer.add,[]);
  const form=await send('dm:instanceAction',{actionId:'addResident'});assert.equal(form.type,'form');assert.equal(form.form.schema.items.person.type,'text');
- const qr=await send('dm:actionProgress',{origin:form.origin,data:{person:'MaxMustermann'}});assert.equal(qr.type,'form');
- const qrItem=qr.form.schema.items._qr;assert.equal(qrItem.type,'qrCode');assert.ok(qrItem.data.startsWith('GEOCHECK-CONFIG2:'));
+ const invitation=await send('dm:actionProgress',{origin:form.origin,data:{person:'MaxMustermann'}});assert.equal(invitation.type,'form');assert.match(invitation.form.schema.items._link.href,/^https:/);await send('dm:actionProgress',{origin:invitation.origin,data:{}});await a.command('attach',{person:'MaxMustermann',token:B.token(12345)});await send('dm:loadDevices');const qr=await send('dm:deviceAction',{deviceId:'MaxMustermann',actionId:'showQr'});assert.equal(qr.type,'form');
+ const qrItem=qr.form.schema.items._qr;assert.equal(qrItem.type,'qrCode');assert.ok(qrItem.data.startsWith('GEOCHECK-CONFIG3:'));
  const payload=JSON.parse(qrItem.data.split(':').slice(1).join(':')); assert.equal(payload.person,'MaxMustermann');assert.equal(payload.lat,49.9);assert.equal(payload.lon,10.9);
  const r=a.records.get('MaxMustermann');assert.equal(payload.key,r.key);
  const png=await a.makeQr(r);assert.match(png,/^data:image\/png;base64,/);assert.deepEqual(Buffer.from(png.split(',')[1],'base64').subarray(0,8),Buffer.from([137,80,78,71,13,10,26,10]));

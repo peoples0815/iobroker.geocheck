@@ -1,4 +1,5 @@
 'use strict';
+const B=require('./bot-fixture');
 const test=require('node:test'),assert=require('node:assert/strict'),Module=require('node:module'),P=require('../lib/protocol'),C=require('../lib/cards');
 const fs=require('node:fs'),path=require('node:path');
 const old=Module._load;let factory;
@@ -6,13 +7,13 @@ try{Module._load=function(name,...args){if(name==='@iobroker/adapter-core')retur
 function setup(){
  const a=factory();a.namespace='geocheck.0';a.ready=true;a.bot='ExampleGeoBot';a.connected=true;a.config={apiId:123,apiHash:'a'.repeat(32),home:150,near:1000,far:10000};
  a.getForeignObjectAsync=async()=>({common:{latitude:49.9,longitude:10.9}});a.save=async()=>{};a.publish=async()=>{};a.delObjectAsync=async()=>{};a.reply=async()=>{};a.expire=async()=>{};
- a.makeQr=async r=>{P.qr(r);return 'data:image/png;base64,AAAA';};
+ B.mock(a);a.makeQr=async r=>{P.qr(r);return 'data:image/png;base64,AAAA';};
  const rpc=(command,message={},from='system.adapter.admin.0',user='system.user.admin')=>new Promise(resolve=>{a.sendTo=(dest,cmd,result,cb)=>resolve(result);a.admin({callback:{id:1},from,user,command,message});});
  return {a,rpc};
 }
 test('compact Admin cards: create, refresh, approve, suspend, resume, revoke and delete',async()=>{
  const {a,rpc}=setup();
- let answer=await rpc('cardsAction',{action:'issue',person:'MaxMustermann'});assert.match(answer.qr,/^data:image\/png/);
+ let answer=await rpc('cardsAction',{action:'issue',person:'MaxMustermann'});assert.match(answer.createLink,/^https:/);let pending=(await rpc('cardsOverview')).residents[0];answer=await rpc('cardsAction',{action:'attach',person:'MaxMustermann',revision:pending.revision,token:B.token(12345)});assert.match(answer.qr,/^data:image\/png/);
  const rec=a.records.get('MaxMustermann'),secret=rec.key,invite=rec.invite;
  answer=await rpc('cardsOverview');let row=answer.residents[0];
  assert.equal(row.phase,'invited');assert.equal(row.available,false);assert.ok(row.actions.includes('qr'));assert.equal(row.history.changes.length,0);
@@ -44,7 +45,7 @@ test('custom UI authorization, stale registration and rejected arbitrary command
 });
 test('native JSONConfig and module federation bridge use the host React/MUI, with compact widths',async()=>{
  global.HTMLElement=class{};global.customElements={get(){return null;},define(){}};
- const mod=await import('../admin/custom/residents-v018.js');
+ const mod=await import('../admin/custom/residents-v020.js');
  const R={createElement(){},useState(){},useEffect(){},useRef(){}},M={Button(){}};
  mod.init({react:{'18.3.1':{get:async()=>()=>({default:R})}},'@mui/material':{'6.5.0':{get:async()=>()=>M}}});
  const exposes=(await mod.get('./Components'))();assert.equal(typeof exposes.default.Residents,'function');
@@ -59,7 +60,7 @@ test('native JSONConfig and module federation bridge use the host React/MUI, wit
 });
 test('resident component structure renders a compact card, masked ID and live history; stale status is not HOME',async()=>{
  global.HTMLElement=class{};global.customElements={get(){return null;},define(){}};
- const mod=await import('../admin/custom/residents-v018.js'),now=Date.now();
+ const mod=await import('../admin/custom/residents-v020.js'),now=Date.now();
  const row={person:'MaxMustermann',phase:'approved',reception:'Online',status:'HOME',source:'BOTH',lastSeen:now,telegramId:'123456789',history:{version:1,baseline:'AWAY',changes:[{ts:now-3600000,status:'HOME'}]},actions:['suspend','delete']};
  const h=(type,props,...children)=>({type,props:props||{},children});
  let hook=0;const state=[[row],'',true,false,false,now,{},null,null,'',''];

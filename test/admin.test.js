@@ -1,23 +1,24 @@
 'use strict';
+const B=require('./bot-fixture');
 const test=require('node:test'),assert=require('node:assert/strict'),Module=require('node:module'),P=require('../lib/protocol');
 const original=Module._load;let factory;
 try{Module._load=function(name,...args){if(name==='@iobroker/adapter-core')return {Adapter:class{on(){}},getAbsoluteInstanceDataDir:a=>a.testDir};return original.call(this,name,...args);};factory=require('../main');}finally{Module._load=original;}
 function adapter(){
  const a=factory();a.ready=true;a.bot='ExampleGeoBot';a.connected=true;a.config={apiId:123,apiHash:'a'.repeat(32),home:150,near:1000,far:10000};
  a.getForeignObjectAsync=async()=>({common:{latitude:49.9,longitude:10.9}});a.save=async()=>{};a.publish=async()=>{};a.delObjectAsync=async()=>{};a.reply=async()=>{};
- a.makeQr=async r=>{P.qr(r);return 'data:image/png;base64,AAAA';};return a;
+ B.mock(a);a.makeQr=async r=>{P.qr(r);return 'data:image/png;base64,AAAA';};return a;
 }
 test('overview returns all residents, never personal keys or Telegram credentials',async()=>{
- const a=adapter();for(const person of ['Alpha','Beta','Gamma'])await a.command('issue',{person});
+ const a=adapter();let id=12345;for(const person of ['Alpha','Beta','Gamma'])await B.issue(a,person,id++);
  const r=a.records.get('Alpha');r.phase='approved';r.telegramId='123';r.status='HOME';r.lastSeen=Date.now();a.records.get('Beta').phase='suspended';
  const o=await a.command('overview',{});assert.equal(o.residents.length,3);assert.equal(o.residents[0].status,'HOME');assert.equal(o.residents[1].phase,'suspended');
  const serialized=JSON.stringify(o);for(const secret of [r.key,r.invite,a.config.apiHash])assert.ok(!serialized.includes(secret));assert.ok(!JSON.stringify(o).includes('household'));
 });
-test('single-click invitation returns QR and errors do not create or replace residents',async()=>{
- const a=adapter();const q=await a.command('issue',{person:'Alpha'});assert.match(q.qr,/^data:image\/png/);assert.equal(q.person,'Alpha');assert.equal((await a.command('qr',{person:'Alpha'})).qr,q.qr);
- const before=a.records.get('Alpha');a.makeQr=async()=>{throw Error('QR-Bibliothek fehlt');};
- await assert.rejects(a.command('rotate',{person:'Alpha',confirm:'JA'}),/QR-Bibliothek/);assert.equal(a.records.get('Alpha'),before);
- await assert.rejects(a.command('issue',{person:'Beta'}),/QR-Bibliothek/);assert.ok(!a.records.has('Beta'));
+test('creating a bot offers a link; attaching yields QR; failures preserve other residents',async()=>{
+ const a=adapter();const q=await a.command('issue',{person:'Alpha'});assert.match(q.createLink,/^https:\/\/t.me\/newbot\//);assert.equal(q.person,'Alpha');
+ const qr=await a.command('attach',{person:'Alpha',token:B.token(12345)});assert.match(qr.qr,/^data:image\/png/);assert.equal((await a.command('qr',{person:'Alpha'})).qr,qr.qr);
+ const before=a.records.get('Alpha');await assert.rejects(a.command('rotate',{person:'Alpha'}),/Bestätigung/);assert.equal(a.records.get('Alpha'),before);
+ await a.command('issue',{person:'Beta'});await assert.rejects(a.command('attach',{person:'Beta',token:B.token(12345)}),/bereits/);assert.equal(a.records.get('Beta').phase,'creating');
 });
 test('admin callback responds explicitly; other adapters cannot get QR',async()=>{
  const a=adapter();
@@ -28,7 +29,7 @@ test('admin callback responds explicitly; other adapters cannot get QR',async()=
  let called=false;a.sendTo=()=>{called=true;};a.admin({callback:{id:1},from:'system.adapter.javascript.0',command:'overview'});await new Promise(r=>setImmediate(r));assert.equal(called,false);
 });
 test('Telegram 409 identifies conflict without logging token; 429 retry metadata',async()=>{
- const a=adapter();a.config.token='123:example-test-token';const original=global.fetch;
+ const a=adapter();a.config.token='123:example-test-token';delete a.api;const original=global.fetch;
  try{global.fetch=async()=>({ok:false,status:409,json:async()=>({ok:false,error_code:409,description:'Conflict: terminated by other getUpdates request'})});
  await assert.rejects(a.api('getUpdates'),e=>e.code===409&&e.message.includes('weitere Instanz')&&!e.message.includes(a.config.token));
  global.fetch=async()=>({ok:false,status:429,json:async()=>({ok:false,error_code:429,parameters:{retry_after:33}})});

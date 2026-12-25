@@ -1,7 +1,7 @@
 {
   "common": {
     "name": "geocheck",
-    "version": "0.1.8",
+    "version": "0.2.0",
     "titleLang": {
       "de": "GeoCheck",
       "en": "GeoCheck"
@@ -38,6 +38,10 @@
       }
     ],
     "news": {
+      "0.2.0": {
+        "de": "Bot-zu-Bot, verwaltete Sendebots und QR-Einrichtung ohne Telegram-Konto.",
+        "en": "Bot-to-bot managed senders and QR onboarding without a personal Telegram account."
+      },
       "0.1.8": {
         "de": "Kompakte Bewohnerkarten mit Live-Status und 24-/48-Stunden-Zeitleiste im nativen Admin.",
         "en": "Compact resident cards with live status and 24/48-hour timeline in native Admin."
@@ -89,7 +93,8 @@
     "near": 1000,
     "far": 10000,
     "wifi": "",
-    "timeout": 900
+    "timeout": 900,
+    "ownerId": ""
   },
   "protectedNative": [
     "token",

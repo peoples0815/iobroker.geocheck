@@ -1,84 +1,60 @@
-# GeoCheck – ioBroker-Adapter
-
-**Testversion 0.1.8 · kompatibel mit GeoCheck Android 2.0.0–2.0.3; Profilbild-Synchronisierung ab 2.0.2**  
-Entwickler: peoples0815
-
-GeoCheck erkennt auf dem Smartphone, ob ein Bewohner zu Hause, in der Nähe, auf dem Heimweg, abwesend oder unbekannt ist. Die App wertet GPS und ausgewählte Heim-WLANs lokal aus. Der Adapter empfängt die verschlüsselten Statusmeldungen direkt vom Telegram-Bot. Keine GPS-Koordinaten werden als laufende Meldung übertragen. ioBroker muss nicht aus dem Internet erreichbar sein.
+# GeoCheck – ioBroker-Adapter V0.2.0
 
 > [!WARNING]
-> **NUR FÜR KOMFORTAUTOMATIONEN – NICHT FÜR SICHERHEITSRELEVANTE ANWENDUNGEN!**
->
-> GeoCheck nicht für Alarmanlagen, Zutrittskontrollen, Personenschutz oder Notrufsysteme verwenden. Messungen und Übertragungen können ausfallen, verspätet sein oder ungenau sein. UNKNOWN bedeutet nicht, dass eine Person abwesend ist.
+> **Nur für Komfortautomationen – niemals für Alarmanlagen, Zutrittssteuerung oder sicherheitskritische Zwecke.** UNKNOWN bedeutet unklar, nicht abwesend.
 
-## Voraussetzungen
-- ioBroker mit Node.js 20 oder neuer, js-controller 5 oder neuer und Admin 7.8.20 oder neuer (nativer Geräte-Manager, Protokoll v3).
-- Ausgehender HTTPS-Internetzugang zu Telegram.
-- Telegram-Konto und ein eigens für GeoCheck eingerichteter Bot.
-- Android-App GeoCheck (Version 2.x) aus [GeoCheck](https://github.com/peoples0815/GeoCheck).
-- Diese Testversion ist noch nicht im offiziellen ioBroker-Adapterverzeichnis.
+GeoCheck verarbeitet die lokal auf dem Smartphone ermittelte Anwesenheit über Telegram. Der Adapter verwaltet die Bewohner, Einladungen und Verschlüsselung, stellt die Datenpunkte für Automationen bereit und zeigt kompakte Bewohnerkarten mit 24-/48-h-Historie. V0.2.0 benötigt für neue Einladungen die [Android-App V3.0.0](https://github.com/peoples0815/GeoCheck). Alte bereits registrierte V2-Geräte können bis zur individuellen Umstellung weiter genutzt werden.
 
-## Installation
-1. Falls ein alter GeoCheck-Bot von einer Telegram-Instanz abgefragt wird: diese dedizierte Instanz stoppen (andere Bots weiterlaufen lassen). Für parallele Tests einen zweiten, separaten Bot verwenden. Nicht zwei Empfänger gleichzeitig mit demselben Token betreiben.
-2. Im ioBroker-Admin unter **Adapter** die Installation aus eigener URL wählen. URL: `https://github.com/peoples0815/ioBroker.geocheck` (sobald der Quellcode dort hochgeladen wurde).
-3. Falls nötig eine Instanz unter **Instanzen** hinzufügen. Einstellungen öffnen.
+## Voraussetzungen und Installation
 
-## Update einer bestehenden Installation
-1. ioBroker-Backup erstellen. Die bestehende Instanz nicht löschen.
-2. Quellcode im vorhandenen GitHub-Repository vollständig aktualisieren, einschließlich `admin/jsonConfig.json`, `admin/custom`, `admin/webcomponents` und `lib`. Die alte HTML-Oberfläche (`admin/index_m.html`, `admin/geocheck-admin.js`, `admin/geocheck-admin.css`, `admin/words.js`) wird nicht mehr benötigt und kann im GitHub-Repository entfernt werden. Die Instanz verwendet jetzt native Admin-Komponenten.
-3. Adapter erneut über dieselbe GitHub-URL installieren. Falls die Oberfläche nicht aktualisiert wird, auf dem ioBroker-Host `iobroker upload geocheck` ausführen und den Admin-Tab neu laden.
-4. Instanz starten, Version 0.1.8 prüfen und den Reiter **Bewohner** öffnen. Bestehende verschlüsselte Registrierungen bleiben bei unverändertem Instanzdatenverzeichnis und Systemschlüssel erhalten. Bewohner aus einem früheren JavaScript-/Telegram-Skript müssen einmalig eingeladen werden. Eine bereits registrierte GeoCheck-App muss nicht neu eingerichtet werden.
-5. Falls die neue Ansicht in deiner Admin-Version nicht geladen wird, nutze den Reiter **Standardverwaltung**; darin steht die bisherige native Geräteverwaltung zur Verfügung.
+- ioBroker, Admin ab 7.8.20, js-controller ab 5, Node.js ab 20.
+- Internetzugang zu Telegram; keine öffentliche Portfreigabe, kein MQTT, kein separater Telegram-Adapter.
+- Ein Telegram-Empfangsbot. Den Token ausschließlich im GeoCheck-Adapter hinterlegen.
+- Installieren bzw. aktualisieren über die GitHub-URL des eigenen Repositorys im ioBroker-Admin. Bei privater Repository sind entsprechend berechtigter Zugriff und die bisher verwendete Installationsmethode nötig.
+- Vor einer Aktualisierung: ioBroker-Backup einschließlich Instanzdaten. Nicht deinstallieren, damit die verschlüsselten Bewohnerdaten erhalten bleiben. Bei veralteter Admin-Oberfläche `iob upload geocheck` ausführen und Admin neu laden.
 
-## Telegram einmalig einrichten
-1. Im offiziellen Telegram-Client @BotFather öffnen und `/newbot` eingeben. Name und eindeutigen Bot-Benutzernamen vergeben.
-2. Bot-Token kopieren und ausschließlich im GeoCheck-Adapter eingeben; niemals in GitHub oder die App eintragen. Bereits öffentlich geteilte Tokens widerrufen und erneuern.
-3. Auf [my.telegram.org/apps](https://my.telegram.org/apps) mit dem eigenen Telegram-Konto eine Telegram-Anwendung registrieren. Die numerische API-ID und den API-Hash kopieren. Die App benötigt diese Daten für die persönliche TDLib-Anmeldung; sie werden über den QR-Code übernommen.
-4. Im Adapter unter **Einstellungen** Token, API-ID, API-Hash, drei Radien (100 m oder größer, aufsteigend), ggf. WLAN-Namen (eine SSID pro Zeile) und Statusablauf einstellen. Die Heimatkoordinaten werden automatisch aus den allgemeinen ioBroker-Systemeinstellungen (Breitengrad, Längengrad) übernommen. Der Adapter zeigt die gelesenen Werte an. Fehlende, ungültige oder auf 0/0 stehende Systemkoordinaten verhindern das Erstellen einer Einladung.
-5. Speichern und Adapter starten. Prüfen, ob `geocheck.0.info.connection` true wird. **Gespeicherte Einstellungen testen** anklicken. Ein Telegram-Bot kann nur einen aktiven Long-Polling-Empfänger haben; ein vorhandener Webhook verhindert die Abfrage.
+## Telegram einrichten
 
-## Entfernungsradien
+1. Als Administrator in [@BotFather](https://t.me/BotFather) mit `/newbot` einmalig Empfangsbot erstellen oder bisherigen GeoCheck-Bot verwenden.
+2. Token unter **Instanzen → geocheck.0 → Einstellungen** eintragen. Kein zweiter Adapter darf diesen Bot abfragen.
+3. Optional Telegram-ID des Administrators hinterlegen, um die Übernahme automatisch erzeugter Bots zusätzlich an dieses Telegram-Konto zu binden.
+4. Heimatposition in den allgemeinen ioBroker-Systemeinstellungen hinterlegen; der Adapter liest diese automatisch.
+5. Radien und optional die Heim-WLANs (eine SSID pro Zeile) festlegen.
+6. Speichern, Adapter starten, **Gespeicherte Einstellungen testen**. Die offizielle Telegram Bot API aktiviert Bot-zu-Bot-Modus und Bot-Verwaltung.
 
-Alle drei Werte sind Entfernungen in Metern **vom selben Heimatpunkt**, nicht die Breite der jeweiligen Zone. Sie müssen aufsteigend sein.
+## Radien
 
-| Einstellung | Standard | Bedeutung bei verwertbarem GPS |
-|---|---:|---|
-| Heimradius – Zu Hause | 150 m | Innerhalb der Heimatzone: HOME. Ein verbundenes Heim-WLAN kann ebenfalls HOME ergeben, sofern GPS nicht eindeutig widerspricht. |
-| Nahradius – In der Nähe | 1.000 m | Außerhalb des Heimradius bis zum Nahradius: NEARBY. |
-| Äußerer Radius – Auf dem Heimweg | 10.000 m | Außerhalb des Nahradius bis zum äußeren Radius: RETURNING bei erkannter Annäherung an die Heimatposition; sonst AWAY. Außerhalb des äußeren Radius: AWAY. |
-
-Bei Messunsicherheit oder fehlendem bzw. veraltetem Standort kann UNKNOWN entstehen. Der Heimradius beträgt mindestens 100 m; der äußere Radius maximal 100.000 m. Die App wertet die Zonen aus. Änderungen der Adapterwerte werden bei neuen Einladungen übernommen; bereits eingerichtete Smartphones müssen ihre lokal gespeicherten Radien bei gestoppter Überwachung selbst aktualisieren.
-
-## Heimatposition
-
-Breitengrad und Längengrad sind im Adapter nicht mehr separat editierbar. In den ioBroker-Systemeinstellungen den Standort überprüfen und speichern. GeoCheck liest die aktuellen Werte beim Öffnen der Standortanzeige, bei der Konfigurationsprüfung und beim Anlegen bzw. Anzeigen des QR-Codes. Bereits eingerichtete Smartphones übernehmen Standortänderungen nicht automatisch. Dort die Heimatposition bei gestoppter Überwachung ändern. Ein bestehender Bewohner bleibt beim Update registriert; eine neue Einladung ist nur für eine erneute Einrichtung bzw. Schlüsselrotation nötig.
+Alle Abstände beziehen sich auf die Heimatposition. Heimradius (z. B. 150 m): HOME. Nahbereich (z. B. 1000 m): NEARBY zwischen Heim- und Nahradius. Äußerer Radius (z. B. 10000 m): RETURNING bei erkannter Annäherung, sonst AWAY; außerhalb AWAY. Gestörte oder zu alte Daten ergeben UNKNOWN. Die Radien müssen aufsteigen.
 
 ## Bewohner hinzufügen und freigeben
-1. Reiter **Bewohner** öffnen und **Bewohner hinzufügen** anklicken. Bewohnername eingeben, z. B. MaxMustermann (Buchstaben, Ziffern, _ und -, keine Leerzeichen).
-2. Den Namensdialog bestätigen. Der persönliche QR-Code wird direkt in einem ioBroker-Dialog angezeigt. Der Code ist 15 Minuten gültig, nur persönlich zeigen. Er enthält Haushaltsdaten, API-Zugangsdaten und einen individuellen Geheimschlüssel. Nicht per öffentlichem Screenshot teilen.
-3. Bewohner öffnet GeoCheck, bestätigt den Sicherheitshinweis, scannt den QR-Code, wählt ein Foto/Avatar und meldet das eigene Telegram-Konto an. Standort, Radien, WLAN und Berechtigungen bestätigen.
-4. In der App den **Verbindungstest** starten. Der Adapter nimmt die Registrierungsanfrage entgegen, verarbeitet noch keine Statusmeldungen.
-5. In der Bewohnerliste im Admin erscheint „Freigabe ausstehend“ und die verkürzte Telegram-ID. Die vollständige ID wird im Freigabedialog oder in den Details angezeigt. Bei bereits geöffneter Bewohnerkarte aktualisiert sich der Registrierungsstatus automatisch; ein manueller Seitenreload ist nicht nötig. In der kompakten Karte wird **Freigeben** im Drei-Punkte-Menü nach Eingang der Anfrage verfügbar. Der Anwesenheitsstatus ist mit dem vorhandenen ioBroker-Statusdatenpunkt verknüpft; Änderungen aus dem eigenen Verwaltungsdialog aktualisieren die Karten anschließend automatisch. ID mit dem Bewohner verifizieren und im Drei-Punkte-Menü seines Eintrags **Freigeben** auswählen.
-6. GeoCheck 2.0.1 zeigt die verschlüsselte Empfangsbestätigung an und wartet bis zu fünf Minuten ab Testbeginn. Wenn diese Zeit abläuft, **Erneut testen**. Bei Erfolg Überwachung starten. Für Bewohner mit separatem Telegram-Konto einen eigenen QR-Code generieren.
-7. Bei abgelaufenem Code neue Einladung erstellen; bei schon registriertem Bewohner ausdrücklich **Neu registrieren** verwenden.
+
+1. Tab **Bewohner → Bewohner hinzufügen**. Namen eingeben, z. B. MaxMustermann.
+2. **Sendebot erstellen**: Der Adapter bereitet einen einmaligen Erstellungslink vor. Im eigenen Telegram-Konto des Administrators öffnen und bestätigen. Vorgeschlagenen Botnamen nicht ändern.
+3. Sobald die Erstellungsmeldung eingetroffen ist, übernimmt der Adapter den Bot-Token und aktiviert den Bot-zu-Bot-Modus. Die Karte aktualisiert sich automatisch und bietet **QR anzeigen**.
+4. Falls Telegram die automatische Erstellung nicht ermöglicht, bei BotFather einen separaten Sendebot manuell anlegen und über **Token manuell zuordnen** im Bewohner-Menü hinterlegen. Keine gemeinsame Wiederverwendung des Empfangsbot-Tokens.
+5. Bewohner scannt den persönlichen QR-Code in GeoCheck V3.0.0. QR-Codes enthalten vertrauliche Zugangs- und Verschlüsselungsdaten, sind 15 Minuten gültig und nicht zur öffentlichen Weitergabe gedacht.
+6. Bewohner startet den Verbindungstest. Im Adapter erscheint **Freigabe ausstehend**. Bot-ID kontrollieren, **Freigeben** anklicken und bestätigen.
+7. Die verschlüsselte Rückantwort erlaubt das Abschließen der App-Einrichtung. App-Überwachung starten. Keine persönliche Telegram-Anmeldung auf dem Smartphone erforderlich.
+
+Telegram-Funktionen siehe [Bot API](https://core.telegram.org/bots/api). Der neue Ablauf ist zunächst in der eigenen Installation mit einem einzelnen Testbewohner zu prüfen.
 
 ## Bewohner verwalten
-Unter **Bewohner** findest du die kompakte GeoCheck-Ansicht im nativen Admin. Die Karte ist 320 × 280 Pixel groß, mit 48-Pixel-Profilbild und farbigem Anwesenheitsstatus. Auf schmalen Bildschirmen wird umgebrochen. Die Verwaltung befindet sich im Drei-Punkte-Menü jeder Karte; die nativen Schaltflächen und Dialoge übernehmen das ioBroker-Theme.
 
-![Designvorschau kompakte GeoCheck-Bewohnerkarten](docs/screenshots/geocheck-bewohnerkarten.png)
+- **Sperren / Freigeben:** Empfang vorübergehend unterbinden bzw. wieder aktivieren.
+- **Neu registrieren:** neue Sendebot-Zuordnung, neue persönliche Verschlüsselungsdaten und neuer QR-Code. Historie, Datenpunktpfad und bisheriges Profilbild bleiben erhalten. Die alte Registrierung wird ungültig.
+- **Widerrufen:** bisherige Registrierung und Schlüssel ungültig machen. Bei verwalteten Bots wird nach Möglichkeit auch der Telegram-Token erneuert; bei manuell zugeordneten Bots den Token zusätzlich über BotFather widerrufen.
+- **Löschen:** Bewohner und dessen Datenpunkte einschließlich Historie löschen.
+- **Standardverwaltung:** native Geräteverwaltung als Rückfall.
 
-*Maßstabsgetreue Designvorschau mit Beispieldaten, keine Aufnahme einer laufenden ioBroker-Instanz.*
+## Bewohnerkarten
 
-Die Ansicht aktualisiert sich bei Änderungen der vorhandenen Bewohnerobjekte und -datenpunkte automatisch. Ein zusätzlicher Abruf pro Minute bei geöffneter Ansicht dient als Rückfall. Bei Verbindungsverlust werden die Werte als nicht aktuell gekennzeichnet. Die **Standardverwaltung** bleibt als Rückfall für Admin-Versionen verfügbar, welche die neue Komponente nicht laden können.
-- **Sperren:** Nachrichten werden abgewiesen, Status UNKNOWN. **Sperre aufheben:** erneute Statusmeldungen erlauben.
-- **Widerrufen:** Schlüssel ungültig machen. Eine neue Einrichtung ist erforderlich.
-- **Neu registrieren:** alten Schlüssel ungültig machen, neue Einladung ausstellen.
-- **Löschen:** Registrierung und eigene Status-Datenpunkte entfernen. Bestehende Aliase/Automationen gegebenenfalls vorher ändern.
-- Für Widerruf, Neu-Registrierung und Löschen erscheint ein Bestätigungsdialog.
-- Alle Aktionen betreffen die in GeoCheck zugelassenen Nutzer, nicht die Telegram-Konten selbst. Fremde Nutzer können den Bot anschreiben, ihre nicht zutreffend verschlüsselten Nachrichten werden jedoch ignoriert.
+![GeoCheck Bewohnerkarten](docs/screenshots/geocheck-bewohnerkarten.png)
 
-## Bewohnerstatus auf einen Blick
+Die Abbildung zeigt das weiterhin verwendete kompakte Kartendesign der V0.1.8. V0.2.0 ergänzt die Sendebot-Erstellung und Token-Zuordnung.
 
-Die Karten zeigen Profilbild (falls bereits synchronisiert), Bewohnernamen, Empfang (Online, Offline, noch keine Meldung oder kein Empfang), Registrierungsstatus, Anwesenheitsstatus, Quelle und letzte gültige Meldung in lokaler Browserzeit im deutschen Format. Die Telegram-ID ist in der Karte verkürzt und unter **⋮ → Details / Historie** vollständig sichtbar. Die Zeitachse kann unabhängig je Karte auf 24 oder 48 Stunden eingestellt werden. Die Empfangsanzeige berücksichtigt die letzte akzeptierte Statusmeldung und den konfigurierten Statusablauf. Auch eine frische UNKNOWN-Meldung bedeutet Online. Online ist kein direkter Test der Smartphone- oder Telegram-Verbindung und kein Beleg für Anwesenheit. Die fünf bestehenden Datenpunkte bleiben unverändert.
+## Umstieg bestehender Bewohner
+
+Adapter zuerst aktualisieren. Vorhandene V2-Bewohner können weiterhin mit ihrer bestehenden Registrierung senden, bis sie einzeln auf V3 umgestellt werden. Nach einem erfolgreichen Testbewohner bei jedem bestehenden Bewohner **Neu registrieren** verwenden, neuen Sendebot erstellen, APK als signiertes Update installieren, QR-Code übernehmen und erneut freigeben. Namen, Historie und Datenpunktpfade bleiben erhalten. Nicht vorab alle Bewohner neu registrieren.
 
 ## Datenpunkte
 Je angelegtem Bewohner entstehen fünf schreibgeschützte Datenpunkte:
@@ -94,11 +70,11 @@ Nach standardmäßig 900 Sekunden ohne akzeptierte Nachricht wird der Status UNK
 
 ## Profilbild und 48-Stunden-Historie
 
-Das auf dem Smartphone ausgewählte Profilbild wird ab App 2.0.2 automatisch nach erfolgreicher Bewohnerfreigabe synchronisiert. Die App informiert bei der Auswahl über die Übertragung, fordert aber keine zusätzliche Bestätigung an. Ein kleines zugeschnittenes JPEG (maximal 128 × 128 Pixel, maximal 2.100 Bytes; bei komplexen Bildern kleiner) wird verschlüsselt übertragen. Die Originaldatei bzw. ihre Metadaten verlassen das Smartphone nicht. ioBroker zeigt das Bild als Bewohner-Icon; das lokale ioBroker-Kanalobjekt enthält die kleine Bildkopie. Der Schlüssel verbleibt im verschlüsselten Registrierungsbestand. Nach erfolgreicher Quittierung werden unveränderte Bilder nicht erneut gesendet. Beim Widerruf, Löschen oder der Neu-Registrierung wird die bisherige Bildkopie entfernt.
+Das auf dem Smartphone ausgewählte Profilbild wird ab App 2.0.2 automatisch nach erfolgreicher Bewohnerfreigabe synchronisiert. Die App informiert bei der Auswahl über die Übertragung, fordert aber keine zusätzliche Bestätigung an. Ein kleines zugeschnittenes JPEG (maximal 128 × 128 Pixel, maximal 2.100 Bytes; bei komplexen Bildern kleiner) wird verschlüsselt übertragen. Die Originaldatei bzw. ihre Metadaten verlassen das Smartphone nicht. ioBroker zeigt das Bild als Bewohner-Icon; das lokale ioBroker-Kanalobjekt enthält die kleine Bildkopie. Der Schlüssel verbleibt im verschlüsselten Registrierungsbestand. Nach erfolgreicher Quittierung werden unveränderte Bilder nicht erneut gesendet. Beim Widerruf oder Löschen wird die bisherige Bildkopie entfernt; bei einem V3-Umstieg bleibt sie zunächst erhalten.
 
 Die Karte zeigt eine farbige, minutengenaue Zeitleiste auf Basis der tatsächlichen Statuswechsel der letzten 24 oder 48 Stunden. Unter **⋮ → Details / Historie** sind die letzten 20 Wechsel sichtbar. In der Standardverwaltung öffnet **Historie** weiterhin die Stundenübersicht. Die Zeitangaben der kompakten Ansicht verwenden die lokale Zeitzone des Browsers.
 
-Die Aufzeichnung beginnt **mit Installation des neuen Adapters**. Frühere, nicht gespeicherte Zeiträume werden als „Keine Daten“ dargestellt. Nur Änderungen des Status (einschließlich UNKNOWN bei Ablauf) werden protokolliert, nicht GPS-Koordinaten oder jeder Heartbeat. Die Historie wird auf 48 Stunden und zusätzlich 2.048 Statuswechsel pro Bewohner begrenzt. Bei extrem vielen Wechseln fehlt die älteste Teilstrecke und wird als nicht aufgezeichnet dargestellt. Beim Neu-Registrieren oder Löschen wird die bisherige Historie entfernt. Die Daten im Historienobjekt sind für ioBroker-Berechtigte sichtbar; keine Historienadapter/SQL-Datenbank nötig.
+Die Aufzeichnung beginnt **mit Installation des neuen Adapters**. Frühere, nicht gespeicherte Zeiträume werden als „Keine Daten“ dargestellt. Nur Änderungen des Status (einschließlich UNKNOWN bei Ablauf) werden protokolliert, nicht GPS-Koordinaten oder jeder Heartbeat. Die Historie wird auf 48 Stunden und zusätzlich 2.048 Statuswechsel pro Bewohner begrenzt. Bei extrem vielen Wechseln fehlt die älteste Teilstrecke und wird als nicht aufgezeichnet dargestellt. Beim Neu-Registrieren bleibt die bisherige Historie erhalten; beim Löschen wird sie entfernt. Die Daten im Historienobjekt sind für ioBroker-Berechtigte sichtbar; keine Historienadapter/SQL-Datenbank nötig.
 
 Beispiel für den Datenpunkt history:
 
@@ -112,7 +88,7 @@ Beispiel für den Datenpunkt history:
 
 Der Adapter bringt ein gemeinsames, schreibgeschütztes Widget im Format der nativen ioBroker-Webkomponenten mit. Es benötigt keine zusätzliche Adapterinstanz und keine eigene Verbindung; es verwendet die bereits vorhandene ioBroker-Verbindung.
 
-1. GeoCheck auf 0.1.8 aktualisieren. Falls nötig `iob upload geocheck` ausführen.
+1. GeoCheck auf 0.2.0 aktualisieren. Falls nötig `iob upload geocheck` ausführen.
 2. VIS-Editor neu öffnen. Voraussetzung ist eine VIS-Version mit Unterstützung für ioBroker-Webkomponenten (VIS-1 ab 1.6.1, VIS-2 mit Unterstützung für `common.webComponents`).
 3. In der Widget-Auswahl unter **webcomponents / Web components** nach **GeoCheck Bewohnerkarte** suchen.
 4. Als Historien-Datenpunkt z. B. `geocheck.0.residents.MaxMustermann.history` auswählen.
@@ -123,21 +99,24 @@ Das Widget zeigt Profilbild, Namen, Empfang, Anwesenheit, available, last_seen (
 
 Hinweis: Die Widget-Integration setzt aktuelle VIS-Versionen voraus. Ältere Installationen ohne Webkomponenten-Unterstützung können weiterhin sämtliche GeoCheck-Datenpunkte verwenden. Für die Visualisierung und Bots gelten weiterhin die jeweiligen ioBroker-Zugriffsrechte. Auf öffentlich sichtbaren VIS-Ansichten empfiehlt es sich, die Telegram-ID auszublenden.
 
-## Verbindungsprobleme
-- Bot erkannt, aber Empfang gestört: Der Token kann gültig sein, obwohl der Nachrichteneingang nicht funktioniert. Unter Einstellungen den Telegram-Empfang prüfen und bei Problemen ins ioBroker-Log schauen.
-- HTTP 409: Einen weiteren Empfänger für denselben Bot oder einen aktiven Webhook ausschließen. Nur der GeoCheck-Adapter darf diesen Bot abfragen.
-- HTTP 401/404: Token prüfen. Bei einem bereits offengelegten Token einen neuen bei BotFather erzeugen.
-- HTTP 429: GeoCheck wartet automatisch gemäß Telegram-Angabe und versucht es erneut.
-- Kein QR-Code: Die Fehlermeldung im Dialog beachten; zuerst die gespeicherten Telegram-API-Daten, Radien und zentralen Koordinaten prüfen. Ein Fehlschlag beim Erzeugen des QR-Codes legt keinen neuen Bewohner an.
-- Einladungen und Bewohnerverwaltung setzen eine laufende GeoCheck-Instanz und das ioBroker-Administratorkonto voraus.
 
-## Datenschutz und Grenzen
-V2 nutzt je Bewohner einen zufälligen 256-Bit-Schlüssel (AES-GCM) plus Einmal-Einladung und Bindung an die freigegebene numerische Telegram-ID. Der Adapter verwahrt Schlüssel verschlüsselt in seinem Instanzdatenverzeichnis; Backups und der ioBroker-Systemschlüssel sind vertraulich. Telegram sieht Konto-/Bot-Metadaten und verschlüsselte Statusnachrichten, aber keinen Klartextstatus. Die App speichert den Schlüssel mit Android Keystore. Ein QR-Code ist ein Geheimnis. Eine kompromittierte App, ein kompromittierter ioBroker oder ein fotografierter Einladungscode können den Schutz beeinträchtigen. WLAN-SSID und GPS sind keine sicheren Identitätsnachweise.
+## Verbindungsprobleme
+
+- 409: anderer Adapter oder Webhook fragt den Bot ab. Nur GeoCheck darf ihn empfangen.
+- Bot-Erstellung ausstehend: Link bestätigen, vorgeschlagenen Namen beibehalten, Telegram-ID des Administrators kontrollieren. Alternativ separaten Token manuell zuordnen.
+- QR-Code abgelaufen: neu registrieren.
+- Keine App-Rückantwort: beide Bots müssen Bot-zu-Bot aktiviert haben; Freigabe, Bot-ID und Internet prüfen. Alte V2-QR-Codes sind nicht mit der V3-App kompatibel.
+- Keine aktuellen Meldungen: App-Standortberechtigung, Akku-Einstellungen, Hintergrunddienst und WLAN prüfen; nach dem konfigurierten Statusablauf wird UNKNOWN gesetzt.
+
+## Datenschutz
+
+Individuelle AES-256-GCM-Schlüssel, registrierte Bot-IDs und Zeitstempelprüfung. Die verschlüsselten Bewohnerdaten werden in den Instanzdaten gespeichert. Telegram sieht Metadaten; ioBroker speichert berechtigten Nutzern zugängliche Statuswechsel und kleine Profilbilder. QR-Einladungen nur direkt an die zugehörigen Bewohner weitergeben. Der Adapter ignoriert unregistrierte oder nicht authentifizierbare Chats. Personen müssen über die Auswertung informiert sein.
 
 ## Versionshistorie
 | Adapter | App | Änderungen |
 |---|---|---|
-| **0.1.8** | 2.0.0–2.0.3 | Kompakte Bewohnerkarten (320 × 280 Pixel), Live-Status, lokale Zeitangaben, Drei-Punkte-Menü, 24-/48-h-Historie, einheitliche VIS-Karte, native Standardverwaltung als Rückfall. |
+| **0.2.0** | **3.0.0** | Bot-zu-Bot, verwaltete oder manuell zugeordnete Sendebots, persönliche V3-QR-Einrichtung ohne Benutzeranmeldung, bisherige Bewohnerhistorie beim Umstieg erhalten. |
+| 0.1.8 | 2.0.0–2.0.5 | Kompakte Bewohnerkarten (320 × 280 Pixel), Live-Status, lokale Zeitangaben, Drei-Punkte-Menü, 24-/48-h-Historie, einheitliche VIS-Karte, native Standardverwaltung als Rückfall. |
 | 0.1.7 | 2.0.0–2.0.2 | Automatisches verschlüsseltes Profilbild (App 2.0.2), 48-h-Statushistorie mit eigenem Datenpunkt und vollständige Bewohnerkarte als gemeinsames VIS-1/2-Webwidget. |
 | 0.1.6 | 2.0.0–2.0.1 | Größere Bewohnerkarten mit Live-Empfang, Anwesenheit, available, Quelle und letzter Meldung; keine zusätzlichen Datenpunkte. |
 | 0.1.5 | 2.0.0–2.0.1 | Live-Registrierungsstatus über vorhandenes Kanalobjekt, Freigabe ohne Neuladen, verschlüsselte Empfangsbestätigung und längere Wartezeit. |
