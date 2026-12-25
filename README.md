@@ -1,6 +1,6 @@
 # GeoCheck – ioBroker-Adapter
 
-**Testversion 0.1.7 · kompatibel mit GeoCheck Android 2.0.0–2.0.2 (Protokoll GEOCHECK2); Profilbild-Synchronisierung ab 2.0.2**  
+**Testversion 0.1.7 · kompatibel mit GeoCheck Android 2.0.0–2.0.2 (Protokoll GEOCHECK); Profilbild-Synchronisierung ab 2.0.2**  
 Entwickler: peoples0815
 
 GeoCheck erkennt auf dem Smartphone, ob ein Bewohner zu Hause, in der Nähe, auf dem Heimweg, abwesend oder unbekannt ist. Die App wertet GPS und ausgewählte Heim-WLANs lokal aus. Der Adapter empfängt die verschlüsselten Statusmeldungen direkt vom Telegram-Bot. Keine GPS-Koordinaten werden als laufende Meldung übertragen. ioBroker muss nicht aus dem Internet erreichbar sein.
