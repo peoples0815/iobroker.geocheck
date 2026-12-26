@@ -6,6 +6,7 @@ class GeoCheck extends utils.Adapter{
   super({...options,name:'geocheck'});this.records=new Map();this.cardSummaries=new Map();this.historyValues=new Map();this.profileValues=new Map();this.offset=0;this.geoClosing=false;this.queue=Promise.resolve();this.bot='';this.telegramConnected=false;this.geoReady=false;this.requests=new Set();this.lastError='Telegram-Empfang noch nicht bestätigt.';this.lastWarning='';this.lastWarnAt=0;this.nextIdReplyAt=0;
   this.on('ready',()=>this.start().catch(()=>this.log.error('GeoCheck konnte nicht gestartet werden. Systemschlüssel und gespeicherte Bewohnerdaten prüfen.')));
   this.on('message',o=>this.admin(o));
+  this.appRelease=require('./lib/app-release').createReleaseLookup();
   this.on('unload',cb=>{this.geoClosing=true;clearInterval(this.timer);for(const request of this.requests)request.abort();this.cancelWait?.();try{this.setStateAsync('info.connection',false,true).catch(()=>{});}catch{}cb();});
  }
  serial(fn){const next=this.queue.then(fn);this.queue=next.catch(()=>{});return next;}
@@ -158,6 +159,9 @@ class GeoCheck extends utils.Adapter{
   if(typeof o?.command==='string'&&o.command.startsWith('dm:'))return;
   if(!o?.callback||!/^system\.adapter\.admin\.\d+$/.test(o.from||''))return;
   if(o.user&&o.user!=='system.user.admin'){this.sendTo(o.from,o.command,{error:'Bewohnerverwaltung nur mit dem ioBroker-Administratorkonto.'},o.callback);return;}
+  if(o.command==='appRelease'){
+   this.appRelease().then(result=>this.sendTo(o.from,o.command,result,o.callback)).catch(()=>{});return;
+  }
   // Read-only card snapshots are not queued behind slow Telegram API calls.
   // Expiration is still handled by the existing serialized 15-second timer.
   if(o.command==='cardsOverview'&&this.geoReady&&!this.geoClosing){
@@ -166,11 +170,11 @@ class GeoCheck extends utils.Adapter{
   }
   this.serial(async()=>{try{if(!this.geoReady||this.geoClosing)throw Error('GeoCheck-Instanz ist noch nicht bereit. Bitte starten und erneut versuchen.');const cmd=o.command==='nativeLocation'?'location':o.command==='nativeValidate'?'validate':o.command;const result=await this.command(cmd,o.message||{});return o.command==='nativeValidate'?{result:result.result}:result;}catch(e){return o.command==='nativeLocation'?{text:String(e.message||'Standort nicht verfügbar')}:{error:String(e.message||'Unbekannter Fehler')};}}).then(result=>this.sendTo(o.from,o.command,result,o.callback)).catch(()=>{});
  }
- async makeQr(r){try{return await require('qrcode').toDataURL(P.qr(r),{width:600,margin:4,errorCorrectionLevel:'M'});}catch(e){throw Error('QR-Code konnte nicht erstellt werden. '+(r.phase==='invited'?'QR-Bibliothek und Einladungsdaten prüfen.':'Neue Einladung erstellen.'));}}
+ async makeQr(r){try{return await require('./lib/qr').dataURL(P.qr(r),600);}catch(e){throw Error('QR-Code konnte nicht erstellt werden. '+(r.phase==='invited'?'QR-Bibliothek und Einladungsdaten prüfen.':'Neue Einladung erstellen.'));}}
  async creationDetails(r){
   if(!r||r.phase!=='creating'||r.creatorExpires<=Date.now())throw Error('Keine gültige ausstehende Bot-Erstellung. Bitte Bewohnerliste aktualisieren.');
   const createLink=M.link(this.bot,r);
-  const creationQr=await require('qrcode').toDataURL(createLink,{width:360,margin:4,errorCorrectionLevel:'M'});
+  const creationQr=await require('./lib/qr').dataURL(createLink,420);
   return {result:'Sendebot-Erstellung vorbereitet.',createLink,creationQr,person:r.person,requestedBot:r.requestedBot,creatorExpires:r.creatorExpires,...M.chatInfo(this,r)};
  }
  async command(cmd,data){

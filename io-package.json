@@ -1,7 +1,7 @@
 {
   "common": {
     "name": "geocheck",
-    "version": "0.2.4",
+    "version": "0.2.6",
     "titleLang": {
       "de": "GeoCheck",
       "en": "GeoCheck"
@@ -38,6 +38,14 @@
       }
     ],
     "news": {
+      "0.2.6": {
+        "de": "Android-App-Reiter mit dauerhaftem Download-QR, GeoCheck-Logo, gecachter Release-Information und lokalen Einladungs-QR-Codes.",
+        "en": "Android app tab with permanent download QR, GeoCheck branding, cached release information and local invitation QR codes."
+      },
+      "0.2.5": {
+        "de": "Ganze Entfernungsradien: 50 m mit Heim-WLAN, sonst 100 m Mindestheimradius; Feldvalidierung und QR-Prüfung.",
+        "en": "Integer radii: minimum 50 m with home Wi-Fi, otherwise 100 m; field and QR validation."
+      },
       "0.2.4": {
         "de": "Telegram-Verbindungsstatus von ioBroker-Datenbankverbindung getrennt; präzisere Empfangsdiagnose und Telegram-ID-Abfrage per /id.",
         "en": "Separate Telegram status from ioBroker database connection; improved receive diagnostics and /id discovery."

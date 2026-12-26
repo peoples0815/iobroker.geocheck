@@ -78,39 +78,48 @@
         "home": {
           "type": "number",
           "label": "Heimradius",
-          "min": 100,
+          "min": 50,
           "max": 99998,
           "step": 1,
-          "help": "Innerhalb dieses Radius: Zu Hause (HOME).",
+          "help": "Mindestens 50 m mit Heim-WLAN, sonst 100 m.",
           "xs": 12,
           "sm": 4,
-          "unit": "m"
+          "unit": "m",
+          "validator": "Number.isInteger(Number(data.home)) && Number(data.home) >= (String(data.wifi || \"\").trim() ? 50 : 100) && Number(data.home) <= 99998",
+          "validatorNoSaveOnError": true,
+          "validatorErrorText": "Ganze Meter: mit Heim-WLAN mindestens 50 m, ohne mindestens 100 m."
         },
         "near": {
           "type": "number",
           "label": "Nahradius",
-          "min": 101,
+          "min": 51,
           "max": 99999,
           "step": 1,
           "help": "Zwischen Heim- und Nahradius: In der Nähe (NEARBY).",
           "xs": 12,
           "sm": 4,
-          "unit": "m"
+          "unit": "m",
+          "validator": "Number.isInteger(Number(data.near)) && Number(data.near) > Number(data.home) && Number(data.near) <= 99999",
+          "validatorNoSaveOnError": true,
+          "validatorErrorText": "Ganze Meter: Nahradius muss größer als der Heimradius sein."
         },
         "far": {
           "type": "number",
           "label": "Äußerer Radius",
-          "min": 102,
+          "min": 52,
           "max": 100000,
           "step": 1,
           "help": "Bei Annäherung innerhalb dieses Radius: Auf dem Heimweg (RETURNING), sonst Abwesend (AWAY).",
           "xs": 12,
           "sm": 4,
-          "unit": "m"
+          "unit": "m",
+          "validator": "Number.isInteger(Number(data.far)) && Number(data.far) > Number(data.near) && Number(data.far) <= 100000",
+          "validatorNoSaveOnError": true,
+          "validatorErrorText": "Ganze Meter: äußerer Radius muss größer als der Nahradius sein."
         },
         "_radiusHelp": {
           "type": "staticText",
-          "text": "Alle drei Werte sind Radien ab der Heimatposition und müssen aufsteigend sein. Außerhalb des äußeren Radius: Abwesend. Ändere die Werte bei bereits registrierten Geräten auch in der App.",
+          "text": "Ganze Meter; Heimradius mindestens 50 m mit Heim-WLAN, sonst 100 m. Die Radien müssen aufsteigen. Kleine Radien benötigen App V3.0.1. Ändere Werte bei bereits registrierten Geräten auch in der App.",
           "sm": 12
         },
         "_network": {
@@ -156,8 +165,23 @@
       "items": {
         "_cards": {
           "type": "custom",
-          "url": "custom/residents-v023.js",
+          "url": "custom/residents-v026.js",
           "name": "GeoCheckResidents020/Components/Residents",
+          "bundlerType": "module",
+          "i18n": false,
+          "sm": 12,
+          "guiApi": 2
+        }
+      }
+    },
+    "androidApp": {
+      "type": "panel",
+      "label": "Android-App",
+      "items": {
+        "_download": {
+          "type": "custom",
+          "url": "custom/residents-v026.js",
+          "name": "GeoCheckResidents020/Components/AppDownload",
           "bundlerType": "module",
           "i18n": false,
           "sm": 12,

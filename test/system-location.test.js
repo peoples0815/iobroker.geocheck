@@ -44,3 +44,14 @@ test('missing system settings prevent validation and new invitation even with le
  await assert.rejects(instance.command('validate',{}),/Heimatposition/);
  await assert.rejects(instance.command('location',{}),/Heimatposition/);
 });
+test('integer radii and minimum depending on configured home network',()=>{
+ const system={common:{latitude:49.9,longitude:10.9}},base={home:50,near:1000,far:10000};
+ const conf=c=>P.config({...base,...c},'ExampleGeoBot',system);
+ assert.equal(conf({wifi:'Home'}).home,50);
+ assert.throws(()=>conf({wifi:' '}),/mindestens 100/);
+ assert.equal(conf({home:100,wifi:''}).home,100);
+ assert.throws(()=>conf({home:49,wifi:'Home'}),/mindestens 50/);
+ for(const key of ['home','near','far'])assert.throws(()=>conf({wifi:'Home',[key]:base[key]+0.5}),/ganze Meter/);
+ assert.throws(()=>conf({wifi:'Home',near:50}),/Nahradius/);
+ assert.throws(()=>conf({wifi:'Home',far:999}),/Äußerer Radius/);
+});

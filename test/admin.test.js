@@ -16,7 +16,7 @@ test('overview returns all residents, never personal keys or Telegram credential
 });
 test('creating a bot offers a link; attaching yields QR; failures preserve other residents',async()=>{
  const a=adapter();const q=await a.command('issue',{person:'Alpha'});assert.match(q.createLink,/^https:\/\/t.me\/newbot\//);assert.equal(q.person,'Alpha');
- assert.match(q.creationQr,/^data:image\/png;base64,/);assert.equal(q.creationQr,await require('qrcode').toDataURL(q.createLink,{width:360,margin:4,errorCorrectionLevel:'M'}));
+ assert.match(q.creationQr,/^data:image\/png;base64,/);assert.equal(q.creationQr,await require('../lib/qr').dataURL(q.createLink,420));
  const reopened=await a.command('creationLink',{person:'Alpha'});assert.equal(reopened.createLink,q.createLink);assert.equal(reopened.creationQr,q.creationQr);
  const qr=await a.command('attach',{person:'Alpha',token:B.token(12345)});assert.match(qr.qr,/^data:image\/png/);assert.equal((await a.command('qr',{person:'Alpha'})).qr,qr.qr);
  await assert.rejects(a.command('creationLink',{person:'Alpha'}),/ausstehende/);assert.notEqual(q.creationQr,qr.qr);
