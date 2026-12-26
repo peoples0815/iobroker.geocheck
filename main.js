@@ -30,7 +30,13 @@ class GeoCheck extends utils.Adapter{
    r.telegramId=null;r.key='';r.invite='';delete r.kid;delete r.household;delete r.check;
    retired++;
   }
-  if(retired){await this.save();this.log.warn(retired+' alte GeoCheck-Registrierung(en) deaktiviert. GeoCheck V3 mit neuem QR-Code einrichten.');}
+  let interrupted=false;
+  for(const r of this.records.values())if(r.phase==='creating'){
+   if(r.recognizedBotId&&['recognized','configuring'].includes(r.creationStage)){r.creationStage='failed';r.creationError='Übernahme durch Adapter-Neustart unterbrochen. Bitte Übernahme erneut versuchen.';interrupted=true;}
+   if(r.chatState==='sending'){r.chatState='failed';r.chatError='Versand durch Neustart unterbrochen. Telegram prüfen, bei Bedarf erneut senden.';interrupted=true;}
+  }
+  if(retired||interrupted)await this.save();
+  if(retired)this.log.warn(retired+' alte GeoCheck-Registrierung(en) deaktiviert. GeoCheck V3 mit neuem QR-Code einrichten.');
   await this.expire();
   let initialized=false;
   for(const r of this.records.values()){
@@ -80,6 +86,10 @@ class GeoCheck extends utils.Adapter{
   }
  }
  async process(m){
+  if(m?.managed_bot_created?.bot&&m.chat?.type==='private'&&m.from?.is_bot===false&&m.chat.id===m.from.id){
+   try{await M.update(this,{user:m.from,bot:m.managed_bot_created.bot});}catch{this.log.warn('Telegram-Bot-Erstellung konnte nicht übernommen werden. Bitte Bewohnerstatus prüfen.');}
+   return;
+  }
   if(m?.from?.is_bot!==true||typeof m.text!=='string'||!m.text.startsWith(P.PREFIX+'|'))return;
   const kid=m.text.split('|')[1],r=[...this.records.values()].find(x=>x.kid===kid);
   const old=r?.status,oldPhase=r?.phase,result=P.handle(r,m);if(!result)return;
@@ -137,6 +147,12 @@ class GeoCheck extends utils.Adapter{
   if(typeof o?.command==='string'&&o.command.startsWith('dm:'))return;
   if(!o?.callback||!/^system\.adapter\.admin\.\d+$/.test(o.from||''))return;
   if(o.user&&o.user!=='system.user.admin'){this.sendTo(o.from,o.command,{error:'Bewohnerverwaltung nur mit dem ioBroker-Administratorkonto.'},o.callback);return;}
+  // Read-only card snapshots are not queued behind slow Telegram API calls.
+  // Expiration is still handled by the existing serialized 15-second timer.
+  if(o.command==='cardsOverview'&&this.ready&&!this.closed){
+   try{this.sendTo(o.from,o.command,require('./lib/cards').overview(this),o.callback);}catch{this.sendTo(o.from,o.command,{error:'Bewohnerliste konnte nicht geladen werden.'},o.callback);}
+   return;
+  }
   this.serial(async()=>{try{if(!this.ready||this.closed)throw Error('GeoCheck-Instanz ist noch nicht bereit. Bitte starten und erneut versuchen.');const cmd=o.command==='nativeLocation'?'location':o.command==='nativeValidate'?'validate':o.command;const result=await this.command(cmd,o.message||{});return o.command==='nativeValidate'?{result:result.result}:result;}catch(e){return o.command==='nativeLocation'?{text:String(e.message||'Standort nicht verfügbar')}:{error:String(e.message||'Unbekannter Fehler')};}}).then(result=>this.sendTo(o.from,o.command,result,o.callback)).catch(()=>{});
  }
  async makeQr(r){try{return await require('qrcode').toDataURL(P.qr(r),{width:600,margin:4,errorCorrectionLevel:'M'});}catch(e){throw Error('QR-Code konnte nicht erstellt werden. '+(r.phase==='invited'?'QR-Bibliothek und Einladungsdaten prüfen.':'Neue Einladung erstellen.'));}}
@@ -144,7 +160,7 @@ class GeoCheck extends utils.Adapter{
   if(!r||r.phase!=='creating'||r.creatorExpires<=Date.now())throw Error('Keine gültige ausstehende Bot-Erstellung. Bitte Bewohnerliste aktualisieren.');
   const createLink=M.link(this.bot,r);
   const creationQr=await require('qrcode').toDataURL(createLink,{width:360,margin:4,errorCorrectionLevel:'M'});
-  return {result:'Sendebot-Erstellung vorbereitet.',createLink,creationQr,person:r.person,requestedBot:r.requestedBot,creatorExpires:r.creatorExpires};
+  return {result:'Sendebot-Erstellung vorbereitet.',createLink,creationQr,person:r.person,requestedBot:r.requestedBot,creatorExpires:r.creatorExpires,...M.chatInfo(this,r)};
  }
  async command(cmd,data){
   if(cmd==='cardsOverview'){await this.expire();return require('./lib/cards').overview(this);}
@@ -170,13 +186,27 @@ class GeoCheck extends utils.Adapter{
    const details=await this.creationDetails(next);
    if(r)await M.rotateToken(this,r);
    this.records.set(name,next);try{await this.save();}catch(e){if(r)this.records.set(name,r);else this.records.delete(name);throw e;}await this.publish(next);
-   return details;
+   // Direct chat is preferred when the owner ID has been configured.
+   if(next.creatorId)await M.requestChat(this,next);
+   return {...details,...M.chatInfo(this,next)};
   }
   if(cmd==='creationLink'){
    return this.creationDetails(r);
   }
-  if(cmd==='attach'){
+  if(cmd==='sendCreationChat'){
    if(!r||r.phase!=='creating')throw Error('Keine ausstehende Bot-Erstellung.');
+   await M.requestChat(this,r);
+   return this.creationDetails(r);
+  }
+  if(cmd==='retryBotSetup'){
+   if(!r||r.phase!=='creating'||!r.recognizedBotId)throw Error('Kein erkannter Sendebot vorhanden.');
+   if(!this.centralId)await M.central(this);
+   const next=await M.finishRecognized(this,r);
+   if(next?.phase==='invited')return {qr:await this.makeQr(next),person:name,expires:next.expires};
+   return this.creationDetails(r);
+  }
+  if(cmd==='attach'){
+   if(!r||r.phase!=='creating'||r.recognizedBotId)throw Error('Keine offene manuelle Bot-Zuordnung.');
    await M.central(this);
    const next=await M.attach(this,r,String(data.token||'').trim(),false);
    return {qr:await this.makeQr(next),person:name,expires:next.expires};

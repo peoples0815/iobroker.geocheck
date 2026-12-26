@@ -23,12 +23,12 @@
         },
         "ownerId": {
           "type": "text",
-          "label": "Telegram-ID des Administrators (optional, für zusätzliche Zuordnungssicherheit)",
+          "label": "Telegram-ID des Administrators (für direkte Erstellungsanfragen; optional für QR)",
           "sm": 12
         },
         "_botHelp": {
           "type": "staticText",
-          "text": "Einstellungen speichern, dann testen: GeoCheck aktiviert Bot-zu-Bot und Bot-Verwaltung. Neue Bewohner erhalten einen eigenen Sendebot. Keine API-ID oder API-Hash erforderlich.",
+          "text": "Empfangsbot in deiner Telegram-App öffnen und einmal Start drücken. Eigene numerische Telegram-ID hier eintragen. Einstellungen speichern und testen. Neue Sendebots werden direkt im privaten Telegram-Chat angefragt; ohne ID bleibt die QR-Alternative.",
           "sm": 12
         },
         "_connection": {
@@ -156,7 +156,7 @@
       "items": {
         "_cards": {
           "type": "custom",
-          "url": "custom/residents-v022.js",
+          "url": "custom/residents-v023.js",
           "name": "GeoCheckResidents020/Components/Residents",
           "bundlerType": "module",
           "i18n": false,
