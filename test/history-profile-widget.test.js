@@ -34,7 +34,7 @@ test('photo: encrypted capped JPEG, correct identity, replay defence, no status 
  assert.equal(P.handle(r,msg(r,plain.replace(hash,'a'.repeat(43))),now),null);
  assert.deepEqual(P.handle(r,wire,now),{kind:'profile',hash});
  assert.equal(r.avatar,b.toString('base64'));assert.equal(r.status,'UNKNOWN');assert.equal(r.lastSeen,0);
- assert.equal(P.open(r,P.profileAck(r,hash,now)),'GEOCHECK_PROFILE_ACK|TestUser|'+hash+'|'+now+'|0.2.3|OK');
+ assert.equal(P.open(r,P.profileAck(r,hash,now)),'GEOCHECK_PROFILE_ACK|TestUser|'+hash+'|'+now+'|0.2.4|OK');
  assert.equal(P.handle(r,msg(r,plain.replace(String(now),String(now-1))),now),null);
  assert.equal(Photo.validate(Buffer.from('<svg></svg>').toString('base64url'),'a'.repeat(43)),null);
 });

@@ -5,7 +5,7 @@ const {ResidentManager}=require('../lib/resident-manager');
 const original=Module._load;let factory;
 try{Module._load=function(name,...args){if(name==='@iobroker/adapter-core')return {Adapter:class extends EventEmitter{}};return original.call(this,name,...args);};factory=require('../main');}finally{Module._load=original;}
 function setup(){
- const a=factory();a.namespace='geocheck.0';a.ready=true;a.bot='ExampleGeoBot';a.connected=true;
+ const a=factory();a.namespace='geocheck.0';a.geoReady=true;a.bot='ExampleGeoBot';a.telegramConnected=true;
  a.config={apiId:123,apiHash:'a'.repeat(32),home:150,near:1000,far:10000};
  a.getForeignObjectAsync=async()=>({common:{latitude:49.9,longitude:10.9}});
  a.save=async()=>{};a.publish=async()=>{};a.delObjectAsync=async()=>{};a.reply=async()=>{};

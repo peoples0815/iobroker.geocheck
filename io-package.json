@@ -1,7 +1,7 @@
 {
   "common": {
     "name": "geocheck",
-    "version": "0.2.3",
+    "version": "0.2.4",
     "titleLang": {
       "de": "GeoCheck",
       "en": "GeoCheck"
@@ -38,6 +38,10 @@
       }
     ],
     "news": {
+      "0.2.4": {
+        "de": "Telegram-Verbindungsstatus von ioBroker-Datenbankverbindung getrennt; präzisere Empfangsdiagnose und Telegram-ID-Abfrage per /id.",
+        "en": "Separate Telegram status from ioBroker database connection; improved receive diagnostics and /id discovery."
+      },
       "0.2.3": {
         "de": "Direkte Sendebot-Erstellungsanfrage im Telegram-Chat des Administrators, automatische Bereitschaftsmeldung, QR-Alternative und erneute Übernahme bei Fehlern.",
         "en": "Native Telegram admin-chat sender-bot creation request, ready notification, QR fallback and retry for bot setup."

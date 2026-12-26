@@ -28,7 +28,7 @@
         },
         "_botHelp": {
           "type": "staticText",
-          "text": "Empfangsbot in deiner Telegram-App öffnen und einmal Start drücken. Eigene numerische Telegram-ID hier eintragen. Einstellungen speichern und testen. Neue Sendebots werden direkt im privaten Telegram-Chat angefragt; ohne ID bleibt die QR-Alternative.",
+          "text": "Empfangsbot in deiner Telegram-App öffnen und einmal Start drücken. Sende /id an den Empfangsbot, um deine eigene numerische Telegram-ID zu erfahren. ID hier eintragen. Einstellungen speichern und testen. Neue Sendebots werden direkt im privaten Telegram-Chat angefragt; ohne ID bleibt die QR-Alternative.",
           "sm": 12
         },
         "_connection": {

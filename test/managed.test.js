@@ -19,7 +19,7 @@ test('managed bot creation binds owner, sender, invitation, encrypted ACK and re
  assert.equal(P.handle(next,msg(223,check),now),null);
  assert.equal(P.handle(next,msg(222,check),now).kind,'pending');
  assert.equal(P.open(next,P.ack(next,nonce,now,'PENDING')).split('|')[5],'PENDING');
- assert.equal(P.approve(next,'222',now),nonce);assert.equal(P.open(next,P.ack(next,nonce,now)).split('|')[4],'0.2.3');
+ assert.equal(P.approve(next,'222',now),nonce);assert.equal(P.open(next,P.ack(next,nonce,now)).split('|')[4],'0.2.4');
  const status='PRESENCECHECK|Test|HOME|'+now+'|GPS';
  assert.equal(P.handle(next,msg(222,status),now).kind,'status');assert.equal(P.handle(next,msg(222,status),now),null);
  const overview=JSON.stringify(C.overview(a,now));for(const hidden of [token,payload.key,payload.invite])assert.ok(!overview.includes(hidden));

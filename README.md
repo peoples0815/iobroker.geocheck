@@ -1,9 +1,9 @@
-# GeoCheck – ioBroker-Adapter V0.2.3
+# GeoCheck – ioBroker-Adapter V0.2.4
 
 > [!WARNING]
 > **Nur für Komfortautomationen – niemals für Alarmanlagen, Zutrittssteuerung oder sicherheitskritische Zwecke.** UNKNOWN bedeutet unklar, nicht abwesend.
 
-GeoCheck verarbeitet die lokal auf dem Smartphone ermittelte Anwesenheit über Telegram. Der Adapter verwaltet die Bewohner, Einladungen und Verschlüsselung, stellt die Datenpunkte für Automationen bereit und zeigt kompakte Bewohnerkarten mit 24-/48-h-Historie. V0.2.3 benötigt für neue Einladungen die [Android-App V3.0.0](https://github.com/peoples0815/GeoCheck). **Breaking Change: Alte V1-/V2-Registrierungen und persönliche Telegram-Benutzernachrichten werden nicht mehr unterstützt.** Bereits eingerichtete V3-Sendebots bleiben unverändert aktiv.
+GeoCheck verarbeitet die lokal auf dem Smartphone ermittelte Anwesenheit über Telegram. Der Adapter verwaltet die Bewohner, Einladungen und Verschlüsselung, stellt die Datenpunkte für Automationen bereit und zeigt kompakte Bewohnerkarten mit 24-/48-h-Historie. V0.2.4 benötigt für neue Einladungen die [Android-App V3.0.0](https://github.com/peoples0815/GeoCheck). **Breaking Change: Alte V1-/V2-Registrierungen und persönliche Telegram-Benutzernachrichten werden nicht mehr unterstützt.** Bereits eingerichtete V3-Sendebots bleiben unverändert aktiv.
 
 > [!IMPORTANT]
 > Seit V0.2.2 werden alte Registrierungen deaktiviert. Ihr Status wird UNKNOWN, der Datenpunkt available wird false. Bewohner, Datenpunktpfade, bisherige Bilder und die vorhandene 48-Stunden-Historie bleiben erhalten. Vor dem Update einen ioBroker-Backup erstellen. Eine Neu-Registrierung mit V3 ist nur für alte Bewohner erforderlich.
@@ -20,7 +20,7 @@ GeoCheck verarbeitet die lokal auf dem Smartphone ermittelte Anwesenheit über T
 
 1. Als Administrator in [@BotFather](https://t.me/BotFather) mit `/newbot` einmalig Empfangsbot erstellen oder bisherigen GeoCheck-Bot verwenden.
 2. Token unter **Instanzen → geocheck.0 → Einstellungen** eintragen. Kein zweiter Adapter darf diesen Bot abfragen.
-3. Empfangsbot in der Telegram-App des Administrators öffnen und einmal **Start** drücken. Die eigene numerische Telegram-ID (nicht den @Benutzernamen) in den Adaptereinstellungen hinterlegen. Ohne ID steht nur der bisherige QR-/Link-Ablauf zur Verfügung.
+3. Empfangsbot in der Telegram-App des Administrators öffnen und einmal **Start** drücken. Im privaten Chat mit dem Empfangsbot `/id` senden. Er antwortet mit der eigenen numerischen Telegram-ID (nicht dem @Benutzernamen). Diese ID manuell in den Adaptereinstellungen hinterlegen. Die Abfrage selbst erteilt keine Berechtigung und legt keinen Bewohner an. Falls eine falsche Administrator-ID gespeichert wurde, zunächst das Feld in ioBroker leeren und speichern. Ohne ID steht nur der bisherige QR-/Link-Ablauf zur Verfügung.
 4. Heimatposition in den allgemeinen ioBroker-Systemeinstellungen hinterlegen; der Adapter liest diese automatisch.
 5. Radien und optional die Heim-WLANs (eine SSID pro Zeile) festlegen.
 6. Speichern, Adapter starten, **Gespeicherte Einstellungen testen**. Die offizielle Telegram Bot API aktiviert Bot-zu-Bot-Modus und Bot-Verwaltung.
@@ -60,7 +60,7 @@ Die vorhandene Designvorschau zeigt das weiterhin verwendete kompakte Kartendesi
 
 ## Umstieg bestehender Bewohner
 
-1. IoBroker-Backup einschließlich Instanzdaten erstellen. Adapter V0.2.3 aktualisieren, nicht deinstallieren.
+1. IoBroker-Backup einschließlich Instanzdaten erstellen. Adapter V0.2.4 aktualisieren, nicht deinstallieren.
 2. Alle alten persönlichen Benutzerregistrierungen werden automatisch deaktiviert. Aktive Alteinträge erscheinen als **V3-Neuregistrierung erforderlich**. Alte Schlüssel und Einladungen werden ungültig. Status UNKNOWN und available false bedeuten unklar, nicht abwesend.
 3. Bereits angelegte V3-Sendebots und freigegebene V3-Registrierungen funktionieren weiter. Sie benötigen keine neue Einladung.
 4. Bei einem alten Bewohner **Neue Einladung** wählen und die zuvor beschriebene Einrichtung mit Sendebot und persönlichem QR ausführen. GeoCheck V3.0.0 als signiertes APK-Update installieren, QR-Code übernehmen und erneut freigeben.
@@ -100,7 +100,7 @@ Beispiel für den Datenpunkt history:
 
 Der Adapter bringt ein gemeinsames, schreibgeschütztes Widget im Format der nativen ioBroker-Webkomponenten mit. Es benötigt keine zusätzliche Adapterinstanz und keine eigene Verbindung; es verwendet die bereits vorhandene ioBroker-Verbindung.
 
-1. GeoCheck auf 0.2.3 aktualisieren. Falls nötig `iob upload geocheck` ausführen.
+1. GeoCheck auf 0.2.4 aktualisieren. Falls nötig `iob upload geocheck` ausführen.
 2. VIS-Editor neu öffnen. Voraussetzung ist eine VIS-Version mit Unterstützung für ioBroker-Webkomponenten (VIS-1 ab 1.6.1, VIS-2 mit Unterstützung für `common.webComponents`).
 3. In der Widget-Auswahl unter **webcomponents / Web components** nach **GeoCheck Bewohnerkarte** suchen.
 4. Als Historien-Datenpunkt z. B. `geocheck.0.residents.MaxMustermann.history` auswählen.
@@ -130,7 +130,8 @@ Individuelle AES-256-GCM-Schlüssel, registrierte Bot-IDs und Zeitstempelprüfun
 ## Versionshistorie
 | Adapter | App | Änderungen |
 |---|---|---|
-| **0.2.3** | **3.0.0 ausschließlich V3** | Direkte Telegram-Erstellungsanfrage, Fortschrittsanzeige, Bereitschaftsmeldung, QR-Alternative und erneute Übernahme ohne neuen Bot. |
+| **0.2.4** | **3.0.0 ausschließlich V3** | Korrektur der Telegram-Dienstanzeige, getrennte Datenbank- und Telegram-Verbindungszustände, Debug-Empfangsdiagnose und eigene Telegram-ID per /id. |
+| 0.2.3 | 3.0.0 ausschließlich V3 | Direkte Telegram-Erstellungsanfrage, Fortschrittsanzeige, Bereitschaftsmeldung, QR-Alternative und erneute Übernahme ohne neuen Bot. |
 | 0.2.2 | 3.0.0 ausschließlich V3 | Breaking Change: alte Benutzerregistrierungen gesperrt, alte Schlüssel verworfen, Datenpunkte und Historie erhalten; bereits registrierte V3-Sendebots unverändert. |
 | 0.2.1 | 3.0.0 | QR-Code für Bot-Erstellung, direkter Telegram-Link, Kopierfunktion auch auf lokalem HTTP, Statusprüfung im Dialog. |
 | 0.2.0 | 3.0.0 | Bot-zu-Bot, verwaltete oder manuell zugeordnete Sendebots, persönliche V3-QR-Einrichtung ohne Benutzeranmeldung, bisherige Bewohnerhistorie beim Umstieg erhalten. |
