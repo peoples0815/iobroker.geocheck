@@ -16,9 +16,12 @@ test('overview returns all residents, never personal keys or Telegram credential
 });
 test('creating a bot offers a link; attaching yields QR; failures preserve other residents',async()=>{
  const a=adapter();const q=await a.command('issue',{person:'Alpha'});assert.match(q.createLink,/^https:\/\/t.me\/newbot\//);assert.equal(q.person,'Alpha');
+ assert.match(q.creationQr,/^data:image\/png;base64,/);assert.equal(q.creationQr,await require('qrcode').toDataURL(q.createLink,{width:360,margin:4,errorCorrectionLevel:'M'}));
+ const reopened=await a.command('creationLink',{person:'Alpha'});assert.equal(reopened.createLink,q.createLink);assert.equal(reopened.creationQr,q.creationQr);
  const qr=await a.command('attach',{person:'Alpha',token:B.token(12345)});assert.match(qr.qr,/^data:image\/png/);assert.equal((await a.command('qr',{person:'Alpha'})).qr,qr.qr);
+ await assert.rejects(a.command('creationLink',{person:'Alpha'}),/ausstehende/);assert.notEqual(q.creationQr,qr.qr);
  const before=a.records.get('Alpha');await assert.rejects(a.command('rotate',{person:'Alpha'}),/Bestätigung/);assert.equal(a.records.get('Alpha'),before);
- await a.command('issue',{person:'Beta'});await assert.rejects(a.command('attach',{person:'Beta',token:B.token(12345)}),/bereits/);assert.equal(a.records.get('Beta').phase,'creating');
+ await a.command('issue',{person:'Beta'});await assert.rejects(a.command('attach',{person:'Beta',token:B.token(12345)}),/bereits/);assert.equal(a.records.get('Beta').phase,'creating');a.records.get('Beta').creatorExpires=Date.now()-1;await assert.rejects(a.command('creationLink',{person:'Beta'}),/gültige/);
 });
 test('admin callback responds explicitly; other adapters cannot get QR',async()=>{
  const a=adapter();

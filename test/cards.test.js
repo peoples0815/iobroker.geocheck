@@ -45,7 +45,7 @@ test('custom UI authorization, stale registration and rejected arbitrary command
 });
 test('native JSONConfig and module federation bridge use the host React/MUI, with compact widths',async()=>{
  global.HTMLElement=class{};global.customElements={get(){return null;},define(){}};
- const mod=await import('../admin/custom/residents-v020.js');
+ const mod=await import('../admin/custom/residents-v021.js');
  const R={createElement(){},useState(){},useEffect(){},useRef(){}},M={Button(){}};
  mod.init({react:{'18.3.1':{get:async()=>()=>({default:R})}},'@mui/material':{'6.5.0':{get:async()=>()=>M}}});
  const exposes=(await mod.get('./Components'))();assert.equal(typeof exposes.default.Residents,'function');
@@ -60,10 +60,10 @@ test('native JSONConfig and module federation bridge use the host React/MUI, wit
 });
 test('resident component structure renders a compact card, masked ID and live history; stale status is not HOME',async()=>{
  global.HTMLElement=class{};global.customElements={get(){return null;},define(){}};
- const mod=await import('../admin/custom/residents-v020.js'),now=Date.now();
+ const mod=await import('../admin/custom/residents-v021.js'),now=Date.now();
  const row={person:'MaxMustermann',phase:'approved',reception:'Online',status:'HOME',source:'BOTH',lastSeen:now,telegramId:'123456789',history:{version:1,baseline:'AWAY',changes:[{ts:now-3600000,status:'HOME'}]},actions:['suspend','delete']};
  const h=(type,props,...children)=>({type,props:props||{},children});
- let hook=0;const state=[[row],'',true,false,false,now,{},null,null,'',''];
+ let hook=0;const state=[[row],'',true,false,false,now,{},'',null,null,'',''];
  const R={createElement:h,useState(initial){return [hook<state.length?state[hook++]:initial,()=>{}];},useEffect(){},useRef(v){return {current:v};}};
  const M=Object.fromEntries(['Button','IconButton','Dialog','DialogTitle','DialogContent','DialogActions','TextField','Menu','MenuItem','Alert','Tooltip'].map(k=>[k,k]));
  const Comp=mod.makeResidents(R,M),tree=Comp({instance:0,theme:{palette:{mode:'light'}}});
@@ -73,4 +73,26 @@ test('resident component structure renders a compact card, masked ID and live hi
  const str=JSON.stringify(card);assert.match(str,/Zu Hause/);assert.match(str,/GPS \+ WLAN/);assert.match(str,/Anwesend: Ja/);assert.ok(!str.includes('123456789'));assert.match(str,/••••••789/);
  const timeline=find(card,n=>n.props?.role==='img');assert.equal(timeline.children.length,2);
  const stale=cardElement.type({...cardElement.props,stale:true});assert.match(JSON.stringify(stale),/Anwesend: Unklar/);
+});
+test('creation dialog QR, direct Telegram URL and clipboard fallback are distinct from app invitation',async()=>{
+ global.HTMLElement=class{};global.customElements={get(){return null;},define(){}};
+ const mod=await import('../admin/custom/residents-v021.js');
+ const link='https://t.me/newbot/ExampleGeoBot/GC_example_bot?name=GeoCheck%20Test';
+ assert.equal(mod.telegramAppLink(link),'tg://newbot?manager=ExampleGeoBot&username=GC_example_bot&name=GeoCheck%20Test');
+ assert.throws(()=>mod.telegramAppLink('https://example.com/newbot/x/y?name=x'),/Ungültig/);
+ let copied='';assert.equal(await mod.copyCreationLink(link,{clipboard:{writeText:async v=>{copied=v;}}},null),true);assert.equal(copied,link);
+ let removed=false,selected=false,focused=false;const field={style:{},setAttribute(){},focus(){},select(){selected=true;},remove(){removed=true;}};
+ const doc={body:{appendChild(v){assert.equal(v,field);}},activeElement:{focus(){focused=true;}},createElement(){return field;},execCommand(cmd){assert.equal(cmd,'copy');return true;}};
+ assert.equal(await mod.copyCreationLink(link,{},doc),true);assert.equal(field.value,link);assert.ok(selected&&removed&&focused);
+ assert.equal(await mod.copyCreationLink(link,{},null),false);
+ const h=(type,props,...children)=>({type,props:props||{},children});
+ const creation={kind:'createBot',person:'Test',link,appLink:mod.telegramAppLink(link),creationQr:'data:image/png;base64,AAAA',name:'GC_example_bot',expires:Date.now()+10000,title:'Sendebot erstellen'};
+ const render=phase=>{
+  let i=0;const state=[[{person:'Test',phase,history:{changes:[]},actions:['creationLink']}],'',true,false,false,Date.now(),{},'',null,creation,'',''];
+  const R={createElement:h,Fragment:'fragment',useState(v){return [i<state.length?state[i++]:v,()=>{}];},useEffect(){},useRef(v){return {current:v};}};
+  const M=Object.fromEntries(['Button','IconButton','Dialog','DialogTitle','DialogContent','DialogActions','TextField','Menu','MenuItem','Alert','Tooltip'].map(k=>[k,k]));
+  return JSON.stringify(mod.makeResidents(R,M)({instance:0,theme:{palette:{mode:'light'}}}));
+ };
+ assert.match(render('creating'),/Telegram-Sendebot-Erstellungslink/);assert.match(render('creating'),/Link kopieren/);assert.doesNotMatch(render('creating'),/GeoCheck-QR anzeigen/);
+ assert.match(render('invited'),/GeoCheck-QR anzeigen/);assert.doesNotMatch(render('invited'),/Telegram-Sendebot-Erstellungslink/);
 });

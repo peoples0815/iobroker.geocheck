@@ -156,7 +156,7 @@
       "items": {
         "_cards": {
           "type": "custom",
-          "url": "custom/residents-v020.js",
+          "url": "custom/residents-v021.js",
           "name": "GeoCheckResidents020/Components/Residents",
           "bundlerType": "module",
           "i18n": false,

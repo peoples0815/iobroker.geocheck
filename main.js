@@ -128,6 +128,12 @@ class GeoCheck extends utils.Adapter{
   this.serial(async()=>{try{if(!this.ready||this.closed)throw Error('GeoCheck-Instanz ist noch nicht bereit. Bitte starten und erneut versuchen.');const cmd=o.command==='nativeLocation'?'location':o.command==='nativeValidate'?'validate':o.command;const result=await this.command(cmd,o.message||{});return o.command==='nativeValidate'?{result:result.result}:result;}catch(e){return o.command==='nativeLocation'?{text:String(e.message||'Standort nicht verfügbar')}:{error:String(e.message||'Unbekannter Fehler')};}}).then(result=>this.sendTo(o.from,o.command,result,o.callback)).catch(()=>{});
  }
  async makeQr(r){try{return await require('qrcode').toDataURL(P.qr(r),{width:600,margin:4,errorCorrectionLevel:'M'});}catch(e){throw Error('QR-Code konnte nicht erstellt werden. '+(r.phase==='invited'?'QR-Bibliothek und Einladungsdaten prüfen.':'Neue Einladung erstellen.'));}}
+ async creationDetails(r){
+  if(!r||r.phase!=='creating'||r.creatorExpires<=Date.now())throw Error('Keine gültige ausstehende Bot-Erstellung. Bitte Bewohnerliste aktualisieren.');
+  const createLink=M.link(this.bot,r);
+  const creationQr=await require('qrcode').toDataURL(createLink,{width:360,margin:4,errorCorrectionLevel:'M'});
+  return {result:'Sendebot-Erstellung vorbereitet.',createLink,creationQr,person:r.person,requestedBot:r.requestedBot,creatorExpires:r.creatorExpires};
+ }
  async command(cmd,data){
   if(cmd==='cardsOverview'){await this.expire();return require('./lib/cards').overview(this);}
   if(cmd==='cardsAction')return require('./lib/cards').action(this,data);
@@ -149,13 +155,13 @@ class GeoCheck extends utils.Adapter{
    if(cmd==='issue'&&r&&!['expired','revoked'].includes(r.phase))throw Error('Bewohner existiert bereits. Bei Schlüsselwechsel Neu registrieren verwenden.');
    if(cmd==='rotate'&&(!r||data.confirm!=='JA'))throw Error('Neu registrieren: Bewohner angeben und JA als Bestätigung eingeben.');
    const next=await M.request(this,name,r);
+   const details=await this.creationDetails(next);
    if(r)await M.rotateToken(this,r);
    this.records.set(name,next);try{await this.save();}catch(e){if(r)this.records.set(name,r);else this.records.delete(name);throw e;}await this.publish(next);
-   return {result:'Sendebot-Erstellung vorbereitet.',createLink:M.link(this.bot,next),person:name,requestedBot:next.requestedBot};
+   return details;
   }
   if(cmd==='creationLink'){
-   if(!r||r.phase!=='creating')throw Error('Keine ausstehende Bot-Erstellung.');
-   return {createLink:M.link(this.bot,r),person:name,requestedBot:r.requestedBot};
+   return this.creationDetails(r);
   }
   if(cmd==='attach'){
    if(!r||r.phase!=='creating')throw Error('Keine ausstehende Bot-Erstellung.');

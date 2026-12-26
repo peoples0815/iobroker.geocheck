@@ -1,9 +1,9 @@
-# GeoCheck – ioBroker-Adapter V0.2.0
+# GeoCheck – ioBroker-Adapter V0.2.1
 
 > [!WARNING]
 > **Nur für Komfortautomationen – niemals für Alarmanlagen, Zutrittssteuerung oder sicherheitskritische Zwecke.** UNKNOWN bedeutet unklar, nicht abwesend.
 
-GeoCheck verarbeitet die lokal auf dem Smartphone ermittelte Anwesenheit über Telegram. Der Adapter verwaltet die Bewohner, Einladungen und Verschlüsselung, stellt die Datenpunkte für Automationen bereit und zeigt kompakte Bewohnerkarten mit 24-/48-h-Historie. V0.2.0 benötigt für neue Einladungen die [Android-App V3.0.0](https://github.com/peoples0815/GeoCheck). Alte bereits registrierte V2-Geräte können bis zur individuellen Umstellung weiter genutzt werden.
+GeoCheck verarbeitet die lokal auf dem Smartphone ermittelte Anwesenheit über Telegram. Der Adapter verwaltet die Bewohner, Einladungen und Verschlüsselung, stellt die Datenpunkte für Automationen bereit und zeigt kompakte Bewohnerkarten mit 24-/48-h-Historie. V0.2.1 benötigt für neue Einladungen die [Android-App V3.0.0](https://github.com/peoples0815/GeoCheck). Alte bereits registrierte V2-Geräte können bis zur individuellen Umstellung weiter genutzt werden.
 
 ## Voraussetzungen und Installation
 
@@ -29,8 +29,8 @@ Alle Abstände beziehen sich auf die Heimatposition. Heimradius (z. B. 150 m): H
 ## Bewohner hinzufügen und freigeben
 
 1. Tab **Bewohner → Bewohner hinzufügen**. Namen eingeben, z. B. MaxMustermann.
-2. **Sendebot erstellen**: Der Adapter bereitet einen einmaligen Erstellungslink vor. Im eigenen Telegram-Konto des Administrators öffnen und bestätigen. Vorgeschlagenen Botnamen nicht ändern.
-3. Sobald die Erstellungsmeldung eingetroffen ist, übernimmt der Adapter den Bot-Token und aktiviert den Bot-zu-Bot-Modus. Die Karte aktualisiert sich automatisch und bietet **QR anzeigen**.
+2. **Sendebot erstellen**: Der Adapter zeigt einen QR-Code für den Erstellungslink. Mit der normalen Smartphone-Kamera des Administrators scannen, in Telegram öffnen und bestätigen. Nicht mit GeoCheck scannen. Alternativ „Telegram öffnen“ oder „Link kopieren“ verwenden und den Link in Telegram unter Gespeicherte Nachrichten öffnen. Vorgeschlagenen Botnamen nicht ändern.
+3. Sobald die Erstellungsmeldung eingetroffen ist, übernimmt der Adapter den Bot-Token und aktiviert den Bot-zu-Bot-Modus. Der Dialog prüft während der Erstellung alle fünf Sekunden den Status. Sobald der Sendebot erkannt wird, **GeoCheck-QR anzeigen** anklicken. Auch über die Bewohnerkarte ist dieser persönliche zweite QR-Code verfügbar.
 4. Falls Telegram die automatische Erstellung nicht ermöglicht, bei BotFather einen separaten Sendebot manuell anlegen und über **Token manuell zuordnen** im Bewohner-Menü hinterlegen. Keine gemeinsame Wiederverwendung des Empfangsbot-Tokens.
 5. Bewohner scannt den persönlichen QR-Code in GeoCheck V3.0.0. QR-Codes enthalten vertrauliche Zugangs- und Verschlüsselungsdaten, sind 15 Minuten gültig und nicht zur öffentlichen Weitergabe gedacht.
 6. Bewohner startet den Verbindungstest. Im Adapter erscheint **Freigabe ausstehend**. Bot-ID kontrollieren, **Freigeben** anklicken und bestätigen.
@@ -88,7 +88,7 @@ Beispiel für den Datenpunkt history:
 
 Der Adapter bringt ein gemeinsames, schreibgeschütztes Widget im Format der nativen ioBroker-Webkomponenten mit. Es benötigt keine zusätzliche Adapterinstanz und keine eigene Verbindung; es verwendet die bereits vorhandene ioBroker-Verbindung.
 
-1. GeoCheck auf 0.2.0 aktualisieren. Falls nötig `iob upload geocheck` ausführen.
+1. GeoCheck auf 0.2.1 aktualisieren. Falls nötig `iob upload geocheck` ausführen.
 2. VIS-Editor neu öffnen. Voraussetzung ist eine VIS-Version mit Unterstützung für ioBroker-Webkomponenten (VIS-1 ab 1.6.1, VIS-2 mit Unterstützung für `common.webComponents`).
 3. In der Widget-Auswahl unter **webcomponents / Web components** nach **GeoCheck Bewohnerkarte** suchen.
 4. Als Historien-Datenpunkt z. B. `geocheck.0.residents.MaxMustermann.history` auswählen.
@@ -115,7 +115,8 @@ Individuelle AES-256-GCM-Schlüssel, registrierte Bot-IDs und Zeitstempelprüfun
 ## Versionshistorie
 | Adapter | App | Änderungen |
 |---|---|---|
-| **0.2.0** | **3.0.0** | Bot-zu-Bot, verwaltete oder manuell zugeordnete Sendebots, persönliche V3-QR-Einrichtung ohne Benutzeranmeldung, bisherige Bewohnerhistorie beim Umstieg erhalten. |
+| **0.2.1** | **3.0.0** | QR-Code für Bot-Erstellung, direkter Telegram-Link, Kopierfunktion auch auf lokalem HTTP, Statusprüfung im Dialog. |
+| 0.2.0 | 3.0.0 | Bot-zu-Bot, verwaltete oder manuell zugeordnete Sendebots, persönliche V3-QR-Einrichtung ohne Benutzeranmeldung, bisherige Bewohnerhistorie beim Umstieg erhalten. |
 | 0.1.8 | 2.0.0–2.0.5 | Kompakte Bewohnerkarten (320 × 280 Pixel), Live-Status, lokale Zeitangaben, Drei-Punkte-Menü, 24-/48-h-Historie, einheitliche VIS-Karte, native Standardverwaltung als Rückfall. |
 | 0.1.7 | 2.0.0–2.0.2 | Automatisches verschlüsseltes Profilbild (App 2.0.2), 48-h-Statushistorie mit eigenem Datenpunkt und vollständige Bewohnerkarte als gemeinsames VIS-1/2-Webwidget. |
 | 0.1.6 | 2.0.0–2.0.1 | Größere Bewohnerkarten mit Live-Empfang, Anwesenheit, available, Quelle und letzter Meldung; keine zusätzlichen Datenpunkte. |

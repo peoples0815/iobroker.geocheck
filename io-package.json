@@ -1,7 +1,7 @@
 {
   "common": {
     "name": "geocheck",
-    "version": "0.2.0",
+    "version": "0.2.1",
     "titleLang": {
       "de": "GeoCheck",
       "en": "GeoCheck"
@@ -38,6 +38,10 @@
       }
     ],
     "news": {
+      "0.2.1": {
+        "de": "QR-Code und Kopierfunktion für den Sendebot-Erstellungslink, direkte Übergabe an Telegram und laufende Statusprüfung.",
+        "en": "Sender-bot creation QR, copy link, direct Telegram launch and live registration feedback."
+      },
       "0.2.0": {
         "de": "Bot-zu-Bot, verwaltete Sendebots und QR-Einrichtung ohne Telegram-Konto.",
         "en": "Bot-to-bot managed senders and QR onboarding without a personal Telegram account."
