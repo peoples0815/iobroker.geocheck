@@ -54,7 +54,7 @@ test('native administration only: no unauthorized QR, no protected data in list'
 test('existing channel publishes live registration changes without extra states',async()=>{
  const {a}=setup();delete a.publish;const changes=[];const states=[];
  a.setObjectNotExistsAsync=async()=>{};a.extendObjectAsync=async(id,obj)=>{if(obj.native.registration!==undefined)changes.push([id,obj.native.registration]);};a.setStateAsync=async(id)=>states.push(id);
- const r=P.issue('LiveTest',P.config(a.config,a.bot,await a.getForeignObjectAsync('system.config')));
+ const r=P.issue('LiveTest',B.household(P.config(a.config,a.bot,await a.getForeignObjectAsync('system.config')),12345));
  await a.publish(r);r.phase='pending';r.telegramId='12345';await a.publish(r);await a.publish(r);
  assert.deepEqual(changes,[['residents.LiveTest','QR bereit'],['residents.LiveTest','Freigabe ausstehend · 12345']]);
  assert.equal(new Set(states).size,5);
@@ -63,7 +63,7 @@ test('existing channel publishes live registration changes without extra states'
 test('live reception expires even when the most recent status is already UNKNOWN',async()=>{
  const {a}=setup();delete a.publish;const changes=[];const written=[];
  a.setObjectNotExistsAsync=async()=>{};a.extendObjectAsync=async(id,obj)=>{if(obj.native.cardSummary!==undefined)changes.push(obj.native.cardSummary);};a.setStateAsync=async(id,value)=>written.push([id,value]);
- const r=P.issue('LiveTest',P.config(a.config,a.bot,await a.getForeignObjectAsync('system.config')));
+ const r=P.issue('LiveTest',B.household(P.config(a.config,a.bot,await a.getForeignObjectAsync('system.config')),12345));
  r.phase='approved';r.telegramId='12345';a.records.set(r.person,r);
  await a.publish(r);assert.match(changes.at(-1),/^Noch keine Meldung/);
  r.lastSeen=Date.now();r.status='AWAY';r.source='GPS';await a.publish(r);

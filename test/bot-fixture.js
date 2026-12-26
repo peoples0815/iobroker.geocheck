@@ -8,4 +8,5 @@ function mock(a){
  };
 }
 async function issue(a,name,id=12345){await a.command('issue',{person:name});return a.command('attach',{person:name,token:token(id)});}
-module.exports={token,mock,issue};
+function household(base={},id=1234){return {...base,receiverId:'111',senderId:String(id),senderBot:'TestSenderBot'+id,senderToken:token(id)};}
+module.exports={token,mock,issue,household};

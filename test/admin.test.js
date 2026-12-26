@@ -40,18 +40,35 @@ test('Telegram 409 identifies conflict without logging token; 429 retry metadata
  }finally{global.fetch=original;}
 });
 
-test('encrypted 0.1.2 resident file is readable without resetting the registration',async()=>{
+test('encrypted old residents are retired on upgrade while V3 registrations and history are preserved',async()=>{
  const fs=require('node:fs/promises'),path=require('node:path'),crypto=require('node:crypto');
  const a=factory();const dir=await fs.mkdtemp(path.join(process.cwd(),'.resident-test-'));
  try{
   a.testDir=dir;a.namespace='geocheck.0';a.closed=true;a.config={timeout:900};
   a.setStateAsync=async()=>{};a.setObjectNotExistsAsync=async()=>{};a.publish=async()=>{};
   const secret='fake-system-secret-for-test';a.getForeignObjectAsync=async()=>({native:{secret}});a.log={info(){},warn(){},error(){}};
-  const old=P.issue('Existing',{});old.phase='approved';old.telegramId='12345';old.invite='';old.status='HOME';old.lastSeen=Date.now();delete old.household;
+  const old=P.issue('Existing',B.household({},12345));delete old.transport;delete old.senderId;delete old.senderBot;old.phase='approved';old.telegramId='12345';old.invite='';old.status='HOME';old.lastSeen=Date.now();delete old.household;old.avatar='old-photo';old.history=[{ts:Date.now()-10000,status:'HOME'}];old.historyBase='AWAY';
+  const bot=P.issue('V3Existing',B.household({},12346));bot.phase='approved';bot.telegramId='12346';bot.status='HOME';bot.lastSeen=Date.now();delete bot.household;bot.invite='';bot.history=[{ts:Date.now()-10000,status:'HOME'}];
+  const oldKey=old.key;const v3Key=bot.key;
   const key=crypto.createHash('sha256').update('GeoCheck:'+a.namespace+':'+secret).digest();
   const iv=crypto.randomBytes(12),c=crypto.createCipheriv('aes-256-gcm',key,iv);
-  const bytes=Buffer.concat([c.update(JSON.stringify({offset:99,records:[old]})),c.final()]);
+  const bytes=Buffer.concat([c.update(JSON.stringify({offset:99,records:[old,bot]})),c.final()]);
   await fs.writeFile(path.join(dir,'residents.enc'),Buffer.concat([iv,c.getAuthTag(),bytes]));
-  await a.start();assert.equal(a.offset,99);assert.equal(a.records.get('Existing').telegramId,'12345');assert.equal(a.records.get('Existing').key,old.key);
+  await a.start();assert.equal(a.offset,99);const retired=a.records.get('Existing');assert.equal(retired.phase,'upgradeRequired');assert.equal(retired.transport,'retired');assert.equal(retired.telegramId,null);assert.equal(retired.key,'');assert.equal(retired.status,'UNKNOWN');assert.equal(retired.history[0].status,'HOME');assert.equal(retired.history.at(-1).status,'UNKNOWN');assert.equal(retired.historyBase,'AWAY');assert.equal(retired.avatar,'old-photo');assert.equal(a.records.get('V3Existing').key,v3Key);assert.equal(a.records.get('V3Existing').phase,'approved');assert.equal(a.records.get('V3Existing').status,'HOME');
+  assert.equal(require('../lib/cards').overview(a).residents.find(v=>v.person==='Existing').available,false);
+  assert.throws(()=>P.qr(retired));
+  const saved=await fs.readFile(path.join(dir,'residents.enc'));const decipher=crypto.createDecipheriv('aes-256-gcm',key,saved.subarray(0,12));decipher.setAuthTag(saved.subarray(12,28));const clear=Buffer.concat([decipher.update(saved.subarray(28)),decipher.final()]).toString();assert.ok(!clear.includes(oldKey));assert.ok(clear.includes(v3Key));
+  const legacyOld={...old,key:oldKey};const stamp=Date.now();await a.process({from:{id:12345,is_bot:false},chat:{id:12345,type:'private'},text:P.seal(legacyOld,'PRESENCECHECK|Existing|HOME|'+stamp+'|GPS')});assert.equal(retired.status,'UNKNOWN');
  }finally{await fs.rm(dir,{recursive:true,force:true});}
+});
+test('retired residents can be re-enrolled into V3 without losing identity, image or history',async()=>{
+ const a=adapter(),ts=Date.now()-10000;
+ const r={person:'OldUser',transport:'retired',phase:'upgradeRequired',status:'UNKNOWN',source:'NONE',lastSeen:ts,history:[{ts,status:'HOME'},{ts:ts+1000,status:'UNKNOWN'}],historyBase:'AWAY',avatar:'previous-image'};
+ a.records.set(r.person,r);
+ const card=require('../lib/cards').overview(a).residents[0];
+ assert.deepEqual(card.actions,['issue','delete']);assert.equal(card.available,false);
+ await assert.rejects(a.command('approve',{person:r.person,telegramId:'1234'}),/deaktiviert/);
+ const result=await a.command('issue',{person:r.person});assert.match(result.creationQr,/^data:image\/png/);
+ await a.command('attach',{person:r.person,token:B.token(12345)});
+ const next=a.records.get(r.person);assert.equal(next.phase,'invited');assert.equal(next.transport,'bot');assert.equal(next.historyBase,'AWAY');assert.equal(next.history[0].status,'HOME');assert.equal(next.avatar,r.avatar);assert.match(P.qr(next),/^GEOCHECK-CONFIG3:/);
 });

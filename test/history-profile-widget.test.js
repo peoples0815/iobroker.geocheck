@@ -2,9 +2,10 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),crypto=require('node:crypto'),path=require('node:path');
 const H=require('../lib/history'),P=require('../lib/protocol'),Photo=require('../lib/profile');
 const now=1798155894804,HOUR=3600000;
-const config=P.config({apiId:123,apiHash:'a'.repeat(32),home:150,near:1000,far:10000},'Test_GeoBot',{common:{latitude:49.9,longitude:10.9}});
+const B=require('./bot-fixture');
+const config=B.household(P.config({apiId:123,apiHash:'a'.repeat(32),home:150,near:1000,far:10000},'Test_GeoBot',{common:{latitude:49.9,longitude:10.9}}));
 function approved(){const r=P.issue('TestUser',config,now);r.phase='approved';r.telegramId='1234';return r;}
-function msg(r,plain,id=1234){return {chat:{id,type:'private'},from:{id},text:P.seal(r,plain)};}
+function msg(r,plain,id=1234){return {chat:{id,type:'private'},from:{id,is_bot:true},text:P.seal(r,plain)};}
 test('history stores changes only, rolls to 48 hours and preserves baseline without old timestamp',()=>{
  const r={};
  assert.equal(H.record(r,'HOME',now-49*HOUR),true);
@@ -33,7 +34,7 @@ test('photo: encrypted capped JPEG, correct identity, replay defence, no status 
  assert.equal(P.handle(r,msg(r,plain.replace(hash,'a'.repeat(43))),now),null);
  assert.deepEqual(P.handle(r,wire,now),{kind:'profile',hash});
  assert.equal(r.avatar,b.toString('base64'));assert.equal(r.status,'UNKNOWN');assert.equal(r.lastSeen,0);
- assert.equal(P.open(r,P.profileAck(r,hash,now)),'GEOCHECK_PROFILE_ACK|TestUser|'+hash+'|'+now+'|0.1.8|OK');
+ assert.equal(P.open(r,P.profileAck(r,hash,now)),'GEOCHECK_PROFILE_ACK|TestUser|'+hash+'|'+now+'|0.2.2|OK');
  assert.equal(P.handle(r,msg(r,plain.replace(String(now),String(now-1))),now),null);
  assert.equal(Photo.validate(Buffer.from('<svg></svg>').toString('base64url'),'a'.repeat(43)),null);
 });

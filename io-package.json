@@ -1,7 +1,7 @@
 {
   "common": {
     "name": "geocheck",
-    "version": "0.2.1",
+    "version": "0.2.2",
     "titleLang": {
       "de": "GeoCheck",
       "en": "GeoCheck"
@@ -38,6 +38,10 @@
       }
     ],
     "news": {
+      "0.2.2": {
+        "de": "Breaking Change: nur GeoCheck V3 über persönliche Sendebots. Alte Registrierungen werden deaktiviert und müssen neu eingerichtet werden. Bewohner und Historie bleiben erhalten.",
+        "en": "Breaking change: GeoCheck V3 bot registrations only. Older registrations are disabled; residents and their history are retained."
+      },
       "0.2.1": {
         "de": "QR-Code und Kopierfunktion für den Sendebot-Erstellungslink, direkte Übergabe an Telegram und laufende Statusprüfung.",
         "en": "Sender-bot creation QR, copy link, direct Telegram launch and live registration feedback."
@@ -91,8 +95,6 @@
   },
   "native": {
     "token": "",
-    "apiId": 0,
-    "apiHash": "",
     "home": 150,
     "near": 1000,
     "far": 10000,

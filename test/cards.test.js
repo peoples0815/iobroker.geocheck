@@ -45,7 +45,7 @@ test('custom UI authorization, stale registration and rejected arbitrary command
 });
 test('native JSONConfig and module federation bridge use the host React/MUI, with compact widths',async()=>{
  global.HTMLElement=class{};global.customElements={get(){return null;},define(){}};
- const mod=await import('../admin/custom/residents-v021.js');
+ const mod=await import('../admin/custom/residents-v022.js');
  const R={createElement(){},useState(){},useEffect(){},useRef(){}},M={Button(){}};
  mod.init({react:{'18.3.1':{get:async()=>()=>({default:R})}},'@mui/material':{'6.5.0':{get:async()=>()=>M}}});
  const exposes=(await mod.get('./Components'))();assert.equal(typeof exposes.default.Residents,'function');
@@ -60,7 +60,7 @@ test('native JSONConfig and module federation bridge use the host React/MUI, wit
 });
 test('resident component structure renders a compact card, masked ID and live history; stale status is not HOME',async()=>{
  global.HTMLElement=class{};global.customElements={get(){return null;},define(){}};
- const mod=await import('../admin/custom/residents-v021.js'),now=Date.now();
+ const mod=await import('../admin/custom/residents-v022.js'),now=Date.now();
  const row={person:'MaxMustermann',phase:'approved',reception:'Online',status:'HOME',source:'BOTH',lastSeen:now,telegramId:'123456789',history:{version:1,baseline:'AWAY',changes:[{ts:now-3600000,status:'HOME'}]},actions:['suspend','delete']};
  const h=(type,props,...children)=>({type,props:props||{},children});
  let hook=0;const state=[[row],'',true,false,false,now,{},'',null,null,'',''];
@@ -76,7 +76,7 @@ test('resident component structure renders a compact card, masked ID and live hi
 });
 test('creation dialog QR, direct Telegram URL and clipboard fallback are distinct from app invitation',async()=>{
  global.HTMLElement=class{};global.customElements={get(){return null;},define(){}};
- const mod=await import('../admin/custom/residents-v021.js');
+ const mod=await import('../admin/custom/residents-v022.js');
  const link='https://t.me/newbot/ExampleGeoBot/GC_example_bot?name=GeoCheck%20Test';
  assert.equal(mod.telegramAppLink(link),'tg://newbot?manager=ExampleGeoBot&username=GC_example_bot&name=GeoCheck%20Test');
  assert.throws(()=>mod.telegramAppLink('https://example.com/newbot/x/y?name=x'),/Ungültig/);

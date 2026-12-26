@@ -19,6 +19,18 @@ class GeoCheck extends utils.Adapter{
    this.offset=data.offset||0;this.records=new Map(data.records.map(r=>[r.person,r]));
   }catch(e){if(e.code!=='ENOENT')throw e;}
   await this.setObjectNotExistsAsync('residents',{type:'channel',common:{name:'Bewohner'},native:{}});
+  // Retire old Telegram-user registrations before publishing any status or accepting traffic.
+  let retired=0;
+  for(const r of this.records.values()){
+   if(r.transport==='bot'||r.transport==='retired')continue;
+   r.transport='retired';
+   if(!['revoked','expired'].includes(r.phase))r.phase='upgradeRequired';
+   r.status='UNKNOWN';r.source='NONE';
+   if(Array.isArray(r.history)||r.lastSeen)H.record(r,'UNKNOWN');
+   r.telegramId=null;r.key='';r.invite='';delete r.kid;delete r.household;delete r.check;
+   retired++;
+  }
+  if(retired){await this.save();this.log.warn(retired+' alte GeoCheck-Registrierung(en) deaktiviert. GeoCheck V3 mit neuem QR-Code einrichten.');}
   await this.expire();
   let initialized=false;
   for(const r of this.records.values()){
@@ -68,21 +80,21 @@ class GeoCheck extends utils.Adapter{
   }
  }
  async process(m){
-  if(typeof m?.text!=='string'||!m.text.startsWith(P.PREFIX+'|'))return;
+  if(m?.from?.is_bot!==true||typeof m.text!=='string'||!m.text.startsWith(P.PREFIX+'|'))return;
   const kid=m.text.split('|')[1],r=[...this.records.values()].find(x=>x.kid===kid);
   const old=r?.status,oldPhase=r?.phase,result=P.handle(r,m);if(!result)return;
   if(result.kind==='status'){H.record(r,r.status,r.lastSeen);H.prune(r);}
   await this.save();
   if(result.kind==='profile'){
    await this.publishProfile(r);
-   try{await this.api('sendMessage',{chat_id:r.transport==='bot'?'@'+r.senderBot:r.telegramId,text:P.profileAck(r,result.hash)});}catch{this.log.warn('Profilbild-Bestätigung konnte nicht gesendet werden.');}
+   try{await this.api('sendMessage',{chat_id:'@'+r.senderBot,text:P.profileAck(r,result.hash)});}catch{this.log.warn('Profilbild-Bestätigung konnte nicht gesendet werden.');}
    return;
   }
   if(result.kind==='pending'){await this.publish(r);if(oldPhase!=='pending')this.log.info('Registrierungsanfrage für '+r.person+' – Freigabe im Admin erforderlich.');if(result.wait)await this.reply(r,result.nonce,'PENDING');}
   if(result.kind==='status'){await this.publish(r);if(old!==r.status)this.log.info(r.person+': '+old+' → '+r.status+' ('+r.source+')');}
   if(result.kind==='ack')await this.reply(r,result.nonce);
  }
- async reply(r,nonce,status='OK'){try{await this.api('sendMessage',{chat_id:r.transport==='bot'?'@'+r.senderBot:r.telegramId,text:P.ack(r,nonce,Date.now(),status)});}catch{this.log.warn('Prüfantwort konnte nicht gesendet werden; bitte erneut testen.');}}
+ async reply(r,nonce,status='OK'){try{await this.api('sendMessage',{chat_id:'@'+r.senderBot,text:P.ack(r,nonce,Date.now(),status)});}catch{this.log.warn('Prüfantwort konnte nicht gesendet werden; bitte erneut testen.');}}
  async publish(r){
   const base='residents.'+r.person;
   await this.setObjectNotExistsAsync(base,{type:'channel',common:{name:r.person},native:{}});
@@ -148,11 +160,11 @@ class GeoCheck extends utils.Adapter{
    const {lat,lon}=P.systemCoordinates(await this.getForeignObjectAsync('system.config'));
    return 'Breitengrad: '+lat.toFixed(6)+' · Längengrad: '+lon.toFixed(6)+' (aus ioBroker)';
   }
-  if(cmd==='validate'){const system=await this.getForeignObjectAsync('system.config');const me=await M.central(this);P.config(this.config,me.username,system,false);return {result:'Bot @'+me.username+' bereit: Bot-zu-Bot und Bot-Verwaltung aktiviert.'};}
+  if(cmd==='validate'){const system=await this.getForeignObjectAsync('system.config');const me=await M.central(this);P.config(this.config,me.username,system);return {result:'Bot @'+me.username+' bereit: Bot-zu-Bot und Bot-Verwaltung aktiviert.'};}
   if(!P.validName(name))throw Error('Bitte gültigen Bewohnernamen eintragen.');
   if(cmd==='issue'||cmd==='rotate'){
    if(!this.bot)throw Error('Bot noch nicht verbunden. Einstellungen speichern und Adapter starten.');
-   if(cmd==='issue'&&r&&!['expired','revoked'].includes(r.phase))throw Error('Bewohner existiert bereits. Bei Schlüsselwechsel Neu registrieren verwenden.');
+   if(cmd==='issue'&&r&&!['expired','revoked','upgradeRequired'].includes(r.phase))throw Error('Bewohner existiert bereits. Bei Schlüsselwechsel Neu registrieren verwenden.');
    if(cmd==='rotate'&&(!r||data.confirm!=='JA'))throw Error('Neu registrieren: Bewohner angeben und JA als Bestätigung eingeben.');
    const next=await M.request(this,name,r);
    const details=await this.creationDetails(next);
@@ -179,6 +191,7 @@ class GeoCheck extends utils.Adapter{
    return {qr:await this.makeQr(r),person:name,expires:r.expires};
   }
   if(!r)throw Error('Bewohner nicht gefunden.');
+  if(r.transport!=='bot'&&cmd!=='delete')throw Error('Alte Registrierung ist deaktiviert. Bitte neue V3-Einladung erstellen.');
   if(cmd==='approve'){if([...this.records.values()].some(x=>x!==r&&x.telegramId===String(data.telegramId)&&['pending','approved','suspended'].includes(x.phase)))throw Error('Telegram-ID bereits einem anderen Bewohner zugeordnet.');const nonce=P.approve(r,String(data.telegramId||'').trim());H.record(r,'UNKNOWN');await this.save();await this.publish(r);if(nonce)await this.reply(r,nonce);return {result:'Bewohner freigegeben. Bei Bedarf Verbindungstest erneut ausführen.'};}
   if(cmd==='suspend'){if(r.phase!=='approved')throw Error('Nur aktive Bewohner sperren.');r.phase='suspended';}
   else if(cmd==='resume'){if(r.phase!=='suspended')throw Error('Bewohner ist nicht gesperrt.');r.phase='approved';}
